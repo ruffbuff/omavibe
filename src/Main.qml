@@ -54,21 +54,6 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 spacing: 14
 
-                Rectangle {
-                    Layout.preferredWidth: 44
-                    Layout.preferredHeight: 44
-                    radius: 14
-                    color: theme.accent
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: "✦"
-                        color: theme.accentForeground
-                        font.pixelSize: 22
-                        font.bold: true
-                    }
-                }
-
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 1
@@ -113,16 +98,17 @@ ApplicationWindow {
                 }
 
                 Rectangle {
-                    Layout.preferredWidth: 34
-                    Layout.preferredHeight: 34
-                    radius: 10
+                    Layout.preferredWidth: clearLabel.implicitWidth + 24
+                    Layout.preferredHeight: 32
+                    radius: 9
                     color: clearMouse.containsMouse ? win.surfaceRaised : "transparent"
-
-                    Text {
+                    border.color: clearMouse.containsMouse ? win.border : "transparent"
+                    Label {
+                        id: clearLabel
                         anchors.centerIn: parent
-                        text: "⌫"
+                        text: qsTr("Clear")
                         color: win.muted
-                        font.pixelSize: 17
+                        font.pixelSize: 12
                     }
                     MouseArea {
                         id: clearMouse
@@ -150,11 +136,6 @@ ApplicationWindow {
                     anchors.rightMargin: 8
                     spacing: 10
 
-                    Text {
-                        text: "⌁"
-                        color: theme.accent
-                        font.pixelSize: 20
-                    }
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 0
@@ -253,19 +234,6 @@ ApplicationWindow {
                             spacing: 12
                             visible: transcript.count === 0
 
-                            Rectangle {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                width: 58
-                                height: 58
-                                radius: 20
-                                color: theme.accent
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: "✦"
-                                    color: theme.accentForeground
-                                    font.pixelSize: 28
-                                }
-                            }
                             Label {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: qsTr("What are we building?")
