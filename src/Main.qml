@@ -67,6 +67,7 @@ ApplicationWindow {
                         text: qsTr("Your Omarchy coding companion")
                         color: win.muted
                         font.pixelSize: 12
+                        font.weight: Font.Normal
                     }
                 }
 
@@ -93,6 +94,7 @@ ApplicationWindow {
                             text: backend.agent !== "" ? qsTr("%1 connected").arg(backend.agent) : qsTr("No agent")
                             color: win.muted
                             font.pixelSize: 12
+                            font.weight: Font.Normal
                         }
                     }
                 }
@@ -109,6 +111,7 @@ ApplicationWindow {
                         text: qsTr("Clear")
                         color: win.muted
                         font.pixelSize: 12
+                        font.weight: Font.Normal
                     }
                     MouseArea {
                         id: clearMouse
@@ -141,6 +144,7 @@ ApplicationWindow {
                         text: qsTr("Workspace")
                         color: win.muted
                         font.pixelSize: 11
+                        font.weight: Font.Normal
                     }
                     TextField {
                         id: projectField
@@ -151,6 +155,7 @@ ApplicationWindow {
                         selectByMouse: true
                         color: theme.foreground
                         font.pixelSize: 13
+                        font.weight: Font.Normal
                         background: Item {}
                         onAccepted: backend.projectPath = text
                         onEditingFinished: backend.projectPath = text
@@ -167,6 +172,7 @@ ApplicationWindow {
                             text: qsTr("Use folder")
                             color: win.muted
                             font.pixelSize: 12
+                            font.weight: Font.Normal
                         }
                         MouseArea {
                             id: useFolderMouse
@@ -221,6 +227,7 @@ ApplicationWindow {
                                     color: messageDelegate.role === "user" ? theme.accentForeground : theme.foreground
                                     textFormat: Text.PlainText
                                     lineHeight: 1.15
+                                    font.weight: Font.Normal
                                 }
                             }
                         }
@@ -242,12 +249,14 @@ ApplicationWindow {
                                 text: qsTr("Ask for an idea, a plan, or a first implementation.")
                                 color: win.muted
                                 font.pixelSize: 13
+                                font.weight: Font.Normal
                             }
                             Label {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: qsTr("Omachat is ready in %1").arg(backend.projectPath)
                                 color: win.muted
                                 font.pixelSize: 11
+                                font.weight: Font.Normal
                                 elide: Text.ElideMiddle
                             }
                         }
@@ -257,7 +266,7 @@ ApplicationWindow {
 
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 76
+                Layout.preferredHeight: 60
                 radius: win.panelRadius
                 color: win.surface
                 border.color: messageField.activeFocus ? theme.accent : win.border
@@ -268,7 +277,7 @@ ApplicationWindow {
                     anchors.right: sendButton.left
                     anchors.top: parent.top
                     anchors.bottom: parent.bottom
-                    anchors.margins: 8
+                    anchors.margins: 6
                     anchors.rightMargin: 12
                     placeholderText: qsTr("Describe what you want to build…")
                     wrapMode: TextEdit.Wrap
@@ -277,8 +286,9 @@ ApplicationWindow {
                     color: theme.foreground
                     placeholderTextColor: win.muted
                     font.pixelSize: 14
+                    font.weight: Font.Normal
                     background: Item {}
-                    padding: 10
+                    padding: 6
                     Keys.onReturnPressed: (event) => {
                         if (event.modifiers & Qt.ControlModifier) {
                             send()
@@ -324,17 +334,20 @@ ApplicationWindow {
                     text: backend.status
                     color: win.muted
                     font.pixelSize: 11
+                    font.weight: Font.Normal
                     elide: Text.ElideRight
                 }
                 Label {
                     text: qsTr("Ctrl+Return to send")
                     color: win.muted
                     font.pixelSize: 11
+                    font.weight: Font.Normal
                 }
                 Label {
                     text: qsTr("F1 for shortcuts")
                     color: win.muted
                     font.pixelSize: 11
+                    font.weight: Font.Normal
                 }
             }
         }
@@ -357,11 +370,11 @@ ApplicationWindow {
             LayoutMirroring.childrenInherit: true
             spacing: 10
             Label { text: qsTr("Keyboard shortcuts"); font.bold: true; font.pixelSize: 20 }
-            Label { text: qsTr("Ctrl+Return  Send message") }
-            Label { text: qsTr("Ctrl+L  Focus project folder") }
-            Label { text: qsTr("Ctrl+N  Clear conversation") }
-            Label { text: qsTr("F1 or Ctrl+?  Show this help") }
-            Label { text: qsTr("Ctrl+Q  Quit") }
+            Label { text: qsTr("Ctrl+Return  Send message"); font.weight: Font.Normal }
+            Label { text: qsTr("Ctrl+L  Focus project folder"); font.weight: Font.Normal }
+            Label { text: qsTr("Ctrl+N  Clear conversation"); font.weight: Font.Normal }
+            Label { text: qsTr("F1 or Ctrl+?  Show this help"); font.weight: Font.Normal }
+            Label { text: qsTr("Ctrl+Q  Quit"); font.weight: Font.Normal }
         }
     }
 }
