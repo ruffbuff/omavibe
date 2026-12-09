@@ -5,10 +5,10 @@ import QtQuick.Layouts
 
 ApplicationWindow {
     id: win
-    width: 1040
-    height: 720
-    minimumWidth: 680
-    minimumHeight: 500
+    width: 1100
+    height: 760
+    minimumWidth: 720
+    minimumHeight: 540
     visible: true
     title: qsTr("Omachat")
     color: theme.background
@@ -19,6 +19,12 @@ ApplicationWindow {
     Material.foreground: theme.foreground
 
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
+    readonly property color surface: theme.colors.lighter_background || theme.background
+    readonly property color surfaceRaised: theme.colors.selection || theme.background
+    readonly property color muted: theme.colors.muted || theme.foreground
+    readonly property color border: theme.colors.selection || theme.accent
+    readonly property int controlRadius: Math.min(10, Math.max(4, theme.radius))
+    readonly property int panelRadius: Math.min(16, Math.max(6, theme.radius))
 
     Shortcut { sequence: "Ctrl+Return"; enabled: !backend.busy; onActivated: send() }
     Shortcut { sequence: "Ctrl+L"; onActivated: projectField.forceActiveFocus() }
@@ -41,139 +47,336 @@ ApplicationWindow {
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: 24
-            spacing: 16
+            anchors.margins: 28
+            spacing: 18
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 12
+                spacing: 14
 
-                Label {
-                    text: qsTr("Omachat")
-                    font.pixelSize: 28
-                    font.bold: true
+                Rectangle {
+                    Layout.preferredWidth: 44
+                    Layout.preferredHeight: 44
+                    radius: 14
+                    color: theme.accent
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "✦"
+                        color: theme.accentForeground
+                        font.pixelSize: 22
+                        font.bold: true
+                    }
                 }
-                Label {
+
+                ColumnLayout {
                     Layout.fillWidth: true
-                    text: backend.agent !== "" ? qsTr("Using %1").arg(backend.agent) : qsTr("No agent selected")
-                    color: theme.colors.muted || theme.foreground
-                    elide: Text.ElideRight
+                    spacing: 1
+
+                    Label {
+                        text: qsTr("Omachat")
+                        font.pixelSize: 23
+                        font.bold: true
+                    }
+                    Label {
+                        text: qsTr("Your Omarchy coding companion")
+                        color: win.muted
+                        font.pixelSize: 12
+                    }
                 }
-                Button {
-                    text: qsTr("Clear")
-                    enabled: !backend.busy
-                    onClicked: backend.clearConversation()
-                    Material.roundedScale: theme.radius
+
+                Rectangle {
+                    Layout.preferredHeight: 34
+                    Layout.preferredWidth: agentLabel.implicitWidth + 30
+                    radius: 17
+                    color: win.surface
+                    border.color: win.border
+
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: 8
+
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 7
+                            height: 7
+                            radius: 4
+                            color: backend.agentAvailable ? theme.accent : win.muted
+                        }
+                        Label {
+                            id: agentLabel
+                            text: backend.agent !== "" ? qsTr("%1 connected").arg(backend.agent) : qsTr("No agent")
+                            color: win.muted
+                            font.pixelSize: 12
+                        }
+                    }
+                }
+
+                Rectangle {
+                    Layout.preferredWidth: 34
+                    Layout.preferredHeight: 34
+                    radius: 10
+                    color: clearMouse.containsMouse ? win.surfaceRaised : "transparent"
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "⌫"
+                        color: win.muted
+                        font.pixelSize: 17
+                    }
+                    MouseArea {
+                        id: clearMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        enabled: !backend.busy
+                        onClicked: backend.clearConversation()
+                    }
+                    ToolTip.visible: clearMouse.containsMouse
+                    ToolTip.text: qsTr("Clear conversation")
+                    ToolTip.delay: 500
                 }
             }
 
-            RowLayout {
+            Rectangle {
                 Layout.fillWidth: true
-                spacing: 8
-                Label { text: qsTr("Project") }
-                TextField {
-                    id: projectField
-                    Layout.fillWidth: true
-                    text: backend.projectPath
-                    placeholderText: qsTr("Project folder")
-                    selectByMouse: true
-                    onAccepted: backend.projectPath = text
-                    onEditingFinished: backend.projectPath = text
-                    Material.roundedScale: theme.radius
-                }
-                Button {
-                    text: qsTr("Use folder")
-                    enabled: !backend.busy
-                    onClicked: backend.projectPath = projectField.text
-                    Material.roundedScale: theme.radius
+                Layout.preferredHeight: 48
+                radius: win.controlRadius
+                color: win.surface
+                border.color: projectField.activeFocus ? theme.accent : win.border
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 14
+                    anchors.rightMargin: 8
+                    spacing: 10
+
+                    Text {
+                        text: "⌁"
+                        color: theme.accent
+                        font.pixelSize: 20
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        Label {
+                            text: qsTr("Workspace")
+                            color: win.muted
+                            font.pixelSize: 10
+                        }
+                        TextField {
+                            id: projectField
+                            Layout.fillWidth: true
+                            implicitHeight: 25
+                            text: backend.projectPath
+                            placeholderText: ""
+                            selectByMouse: true
+                            color: theme.foreground
+                            font.pixelSize: 13
+                            background: Item {}
+                            onAccepted: backend.projectPath = text
+                            onEditingFinished: backend.projectPath = text
+                        }
+                    }
+                    Rectangle {
+                        Layout.preferredWidth: useFolderLabel.implicitWidth + 22
+                        Layout.preferredHeight: 32
+                        radius: 9
+                        color: useFolderMouse.containsMouse ? win.surfaceRaised : "transparent"
+                        border.color: win.border
+                        Label {
+                            id: useFolderLabel
+                            anchors.centerIn: parent
+                            text: qsTr("Use folder")
+                            color: win.muted
+                            font.pixelSize: 12
+                        }
+                        MouseArea {
+                            id: useFolderMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            enabled: !backend.busy
+                            onClicked: backend.projectPath = projectField.text
+                        }
+                    }
                 }
             }
 
             Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                color: theme.colors.lighter_background || theme.background
-                radius: theme.radius
-                border.color: theme.colors.selection || theme.accent
+                radius: win.panelRadius
+                color: win.surface
+                border.color: win.border
 
-                ListView {
-                    id: transcript
+                Item {
                     anchors.fill: parent
-                    anchors.margins: 16
-                    clip: true
-                    spacing: 12
-                    model: backend.messages
-                    delegate: Rectangle {
-                        id: messageDelegate
-                        required property string role
-                        required property string text
-                        width: transcript.width
-                        implicitHeight: body.implicitHeight + 24
-                        radius: Math.min(8, theme.radius)
-                        color: role === "user" ? theme.colors.selection || theme.accent : theme.background
-                        border.color: role === "user" ? "transparent" : theme.colors.selection || theme.accent
+                    anchors.margins: 20
 
-                        Label {
-                            id: body
-                            anchors.fill: parent
-                            anchors.margins: 12
-                            text: messageDelegate.text
-                            wrapMode: Text.Wrap
-                            color: role === "user" ? theme.accentForeground : theme.foreground
-                            textFormat: Text.PlainText
+                    ListView {
+                        id: transcript
+                        anchors.fill: parent
+                        clip: true
+                        spacing: 14
+                        model: backend.messages
+                        delegate: Item {
+                            id: messageDelegate
+                            required property string role
+                            required property string text
+                            width: transcript.width
+                            height: bubble.height
+
+                            Rectangle {
+                                id: bubble
+                                width: Math.min(messageDelegate.width * 0.82, 760)
+                                height: bubbleText.implicitHeight + 25
+                                x: messageDelegate.role === "user" ? messageDelegate.width - width : 0
+                                radius: win.controlRadius
+                                color: messageDelegate.role === "user" ? theme.accent : theme.background
+                                border.color: messageDelegate.role === "user" ? "transparent" : win.border
+
+                                Label {
+                                    id: bubbleText
+                                    anchors.fill: parent
+                                    anchors.margins: 13
+                                    text: messageDelegate.text
+                                    wrapMode: Text.Wrap
+                                    color: messageDelegate.role === "user" ? theme.accentForeground : theme.foreground
+                                    textFormat: Text.PlainText
+                                    lineHeight: 1.15
+                                }
+                            }
                         }
-                    }
-                    onCountChanged: if (count > 0) positionViewAtEnd()
+                        onCountChanged: if (count > 0) positionViewAtEnd()
 
-                    Label {
-                        anchors.centerIn: parent
-                        visible: transcript.count === 0
-                        text: qsTr("Ask Omachat how to build your Omarchy app")
-                        color: theme.colors.muted || theme.foreground
+                        Column {
+                            anchors.centerIn: parent
+                            spacing: 12
+                            visible: transcript.count === 0
+
+                            Rectangle {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                width: 58
+                                height: 58
+                                radius: 20
+                                color: theme.accent
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "✦"
+                                    color: theme.accentForeground
+                                    font.pixelSize: 28
+                                }
+                            }
+                            Label {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: qsTr("What are we building?")
+                                font.pixelSize: 20
+                                font.bold: true
+                            }
+                            Label {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: qsTr("Ask for an idea, a plan, or a first implementation.")
+                                color: win.muted
+                                font.pixelSize: 13
+                            }
+                            Label {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: qsTr("Omachat is ready in %1").arg(backend.projectPath)
+                                color: win.muted
+                                font.pixelSize: 11
+                                elide: Text.ElideMiddle
+                            }
+                        }
                     }
                 }
             }
 
-            RowLayout {
+            Rectangle {
                 Layout.fillWidth: true
-                spacing: 8
+                Layout.preferredHeight: 104
+                radius: win.panelRadius
+                color: win.surface
+                border.color: messageField.activeFocus ? theme.accent : win.border
+
                 TextArea {
                     id: messageField
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 72
+                    anchors.left: parent.left
+                    anchors.right: sendButton.left
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    anchors.margins: 8
+                    anchors.rightMargin: 12
                     placeholderText: qsTr("Describe what you want to build…")
                     wrapMode: TextEdit.Wrap
                     enabled: !backend.busy && backend.agentAvailable
                     selectByMouse: true
+                    color: theme.foreground
+                    placeholderTextColor: win.muted
+                    font.pixelSize: 14
+                    background: Item {}
+                    padding: 10
                     Keys.onReturnPressed: (event) => {
                         if (event.modifiers & Qt.ControlModifier) {
                             send()
                             event.accepted = true
                         }
                     }
-                    Material.roundedScale: theme.radius
                 }
-                Button {
+
+                Rectangle {
                     id: sendButton
-                    text: backend.busy ? qsTr("Working…") : qsTr("Send")
-                    highlighted: true
-                    enabled: !backend.busy && backend.agentAvailable && messageField.text.trim() !== ""
-                    onClicked: send()
-                    Material.roundedScale: theme.radius
-                    contentItem: Label {
-                        text: sendButton.text
-                        color: theme.accentForeground
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.rightMargin: 10
+                    anchors.bottomMargin: 10
+                    width: sendContent.implicitWidth + 28
+                    height: 36
+                    radius: 10
+                    color: sendMouse.enabled ? theme.accent : win.surfaceRaised
+                    opacity: sendMouse.enabled ? 1 : 0.6
+
+                    Label {
+                        id: sendContent
+                        anchors.centerIn: parent
+                        text: backend.busy ? qsTr("Working…") : qsTr("Send")
+                        color: sendMouse.enabled ? theme.accentForeground : win.muted
+                        font.bold: true
+                        font.pixelSize: 12
                     }
+                    MouseArea {
+                        id: sendMouse
+                        anchors.fill: parent
+                        enabled: !backend.busy && backend.agentAvailable && messageField.text.trim() !== ""
+                        onClicked: send()
+                    }
+                }
+
+                Label {
+                    anchors.left: parent.left
+                    anchors.bottom: parent.bottom
+                    anchors.leftMargin: 20
+                    anchors.bottomMargin: 14
+                    text: qsTr("Ctrl+Return to send")
+                    color: win.muted
+                    font.pixelSize: 10
+                    opacity: 0.8
                 }
             }
 
-            Label {
+            RowLayout {
                 Layout.fillWidth: true
-                text: backend.status
-                color: theme.colors.muted || theme.foreground
-                elide: Text.ElideRight
+                spacing: 8
+                Label {
+                    Layout.fillWidth: true
+                    text: backend.status
+                    color: win.muted
+                    font.pixelSize: 11
+                    elide: Text.ElideRight
+                }
+                Label {
+                    text: qsTr("F1 for shortcuts")
+                    color: win.muted
+                    font.pixelSize: 11
+                }
             }
         }
     }
@@ -187,13 +390,13 @@ ApplicationWindow {
         padding: 24
         background: Rectangle {
             color: theme.background
-            border.color: theme.colors.selection || theme.accent
-            radius: theme.radius
+            border.color: win.border
+            radius: win.panelRadius
         }
         ColumnLayout {
             LayoutMirroring.enabled: win.rightToLeft
             LayoutMirroring.childrenInherit: true
-            spacing: 8
+            spacing: 10
             Label { text: qsTr("Keyboard shortcuts"); font.bold: true; font.pixelSize: 20 }
             Label { text: qsTr("Ctrl+Return  Send message") }
             Label { text: qsTr("Ctrl+L  Focus project folder") }
