@@ -59,5 +59,6 @@ private:
     QVariantList m_messages;
     QStringList m_conversation;
     QByteArray m_stdoutBuffer;
+    bool m_activityMessage = false;
     bool m_agentAvailable = false;
 };

@@ -215,8 +215,8 @@ ApplicationWindow {
                                 height: bubbleText.implicitHeight + 25
                                 x: messageDelegate.role === "user" ? messageDelegate.width - width : 0
                                 radius: win.controlRadius
-                                color: messageDelegate.role === "user" ? theme.accent : theme.background
-                                border.color: messageDelegate.role === "user" ? "transparent" : win.border
+                                color: messageDelegate.role === "user" ? theme.accent : messageDelegate.role === "error" ? win.surfaceRaised : theme.background
+                                border.color: messageDelegate.role === "user" ? "transparent" : messageDelegate.role === "error" ? theme.colors.red || theme.accent : win.border
 
                                 Label {
                                     id: bubbleText
@@ -224,10 +224,11 @@ ApplicationWindow {
                                     anchors.margins: 13
                                     text: messageDelegate.text
                                     wrapMode: Text.Wrap
-                                    color: messageDelegate.role === "user" ? theme.accentForeground : theme.foreground
+                                    color: messageDelegate.role === "user" ? theme.accentForeground : messageDelegate.role === "error" ? theme.colors.red || theme.accent : messageDelegate.role === "activity" ? win.muted : theme.foreground
                                     textFormat: Text.PlainText
                                     lineHeight: 1.15
                                     font.weight: Font.Normal
+                                    font.italic: messageDelegate.role === "activity"
                                 }
                             }
                         }

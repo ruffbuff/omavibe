@@ -95,6 +95,8 @@ void Backend::sendMessage(const QString &message) {
 
     appendMessage("user", trimmed);
     m_conversation << "User: " + trimmed;
+    appendMessage("activity", tr("Working…"));
+    m_activityMessage = true;
     setStatus(tr("Thinking with Codex…"));
 
     QStringList arguments {"exec", "--json", "--ephemeral", "--sandbox", "read-only", "--skip-git-repo-check",
@@ -108,6 +110,7 @@ void Backend::clearConversation() {
         return;
     m_messages.clear();
     m_conversation.clear();
+    m_activityMessage = false;
     emit messagesChanged();
     setStatus(agentAvailable() ? tr("Ready") : tr("Choose an agent in the Omarchy Agents panel"));
 }
@@ -160,7 +163,14 @@ void Backend::parseEventLine(const QByteArray &line) {
     if (text.isEmpty() && type == "message")
         text = event.value("text").toString();
     if (!text.isEmpty()) {
-        if (!m_messages.isEmpty() && m_messages.last().toMap().value("role") == "assistant") {
+        if (m_activityMessage && !m_messages.isEmpty()) {
+            QVariantMap activity = m_messages.last().toMap();
+            activity["role"] = "assistant";
+            activity["text"] = text;
+            m_messages.last() = activity;
+            m_activityMessage = false;
+            emit messagesChanged();
+        } else if (!m_messages.isEmpty() && m_messages.last().toMap().value("role") == "assistant") {
             QVariantMap last = m_messages.last().toMap();
             last["text"] = last.value("text").toString() + text;
             m_messages.last() = last;
@@ -186,8 +196,17 @@ void Backend::readOutput() {
 
 void Backend::readError() {
     const QString error = QString::fromLocal8Bit(m_process.readAllStandardError()).trimmed();
-    if (!error.isEmpty())
+    if (!error.isEmpty()) {
         setStatus(error.split('\n').constLast().trimmed());
+        if (m_activityMessage) {
+            QVariantMap activity = m_messages.last().toMap();
+            activity["role"] = "error";
+            activity["text"] = error;
+            m_messages.last() = activity;
+            m_activityMessage = false;
+            emit messagesChanged();
+        }
+    }
 }
 
 void Backend::processFinished(int exitCode, QProcess::ExitStatus exitStatus) {
@@ -197,8 +216,24 @@ void Backend::processFinished(int exitCode, QProcess::ExitStatus exitStatus) {
         m_stdoutBuffer.clear();
     }
     if (exitStatus != QProcess::NormalExit || exitCode != 0) {
+        if (m_activityMessage && !m_messages.isEmpty()) {
+            QVariantMap activity = m_messages.last().toMap();
+            activity["role"] = "error";
+            activity["text"] = tr("Codex finished with an error (%1)").arg(exitCode);
+            m_messages.last() = activity;
+            m_activityMessage = false;
+            emit messagesChanged();
+        }
         setStatus(tr("Codex finished with an error (%1)").arg(exitCode));
         return;
+    }
+    if (m_activityMessage && !m_messages.isEmpty()) {
+        QVariantMap activity = m_messages.last().toMap();
+        activity["role"] = "error";
+        activity["text"] = tr("Codex returned no message");
+        m_messages.last() = activity;
+        m_activityMessage = false;
+        emit messagesChanged();
     }
     if (!m_messages.isEmpty() && m_messages.last().toMap().value("role") == "assistant")
         m_conversation << "Assistant: " + m_messages.last().toMap().value("text").toString();

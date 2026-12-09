@@ -26,6 +26,7 @@
   "Codex finished with an error (%1)": "Codex sluttede med en fejl (%1)",
   "Could not start Codex: %1": "Kunne ikke starte Codex: %1",
   "Connected to Codex through Omarchy": "Forbundet til Codex gennem Omarchy",
+  "Codex returned no message": "Codex returnerede ingen besked",
   "Detected %1; this first version uses Codex": "Fandt %1; denne version bruger Codex",
   "No Omarchy agent is selected": "Ingen Omarchy-agent er valgt",
   "Project ready": "Projekt klar",
