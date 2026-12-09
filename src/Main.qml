@@ -125,7 +125,7 @@ ApplicationWindow {
 
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 48
+                Layout.preferredHeight: 44
                 radius: win.controlRadius
                 color: win.surface
                 border.color: projectField.activeFocus ? theme.accent : win.border
@@ -136,31 +136,28 @@ ApplicationWindow {
                     anchors.rightMargin: 8
                     spacing: 10
 
-                    ColumnLayout {
+                    Label {
+                        Layout.preferredWidth: 76
+                        text: qsTr("Workspace")
+                        color: win.muted
+                        font.pixelSize: 11
+                    }
+                    TextField {
+                        id: projectField
                         Layout.fillWidth: true
-                        spacing: 0
-                        Label {
-                            text: qsTr("Workspace")
-                            color: win.muted
-                            font.pixelSize: 10
-                        }
-                        TextField {
-                            id: projectField
-                            Layout.fillWidth: true
-                            implicitHeight: 25
-                            text: backend.projectPath
-                            placeholderText: ""
-                            selectByMouse: true
-                            color: theme.foreground
-                            font.pixelSize: 13
-                            background: Item {}
-                            onAccepted: backend.projectPath = text
-                            onEditingFinished: backend.projectPath = text
-                        }
+                        implicitHeight: 34
+                        text: backend.projectPath
+                        placeholderText: ""
+                        selectByMouse: true
+                        color: theme.foreground
+                        font.pixelSize: 13
+                        background: Item {}
+                        onAccepted: backend.projectPath = text
+                        onEditingFinished: backend.projectPath = text
                     }
                     Rectangle {
                         Layout.preferredWidth: useFolderLabel.implicitWidth + 22
-                        Layout.preferredHeight: 32
+                        Layout.preferredHeight: 30
                         radius: 9
                         color: useFolderMouse.containsMouse ? win.surfaceRaised : "transparent"
                         border.color: win.border
@@ -260,7 +257,7 @@ ApplicationWindow {
 
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 104
+                Layout.preferredHeight: 76
                 radius: win.panelRadius
                 color: win.surface
                 border.color: messageField.activeFocus ? theme.accent : win.border
@@ -293,9 +290,8 @@ ApplicationWindow {
                 Rectangle {
                     id: sendButton
                     anchors.right: parent.right
-                    anchors.bottom: parent.bottom
+                    anchors.verticalCenter: parent.verticalCenter
                     anchors.rightMargin: 10
-                    anchors.bottomMargin: 10
                     width: sendContent.implicitWidth + 28
                     height: 36
                     radius: 10
@@ -318,16 +314,6 @@ ApplicationWindow {
                     }
                 }
 
-                Label {
-                    anchors.left: parent.left
-                    anchors.bottom: parent.bottom
-                    anchors.leftMargin: 20
-                    anchors.bottomMargin: 14
-                    text: qsTr("Ctrl+Return to send")
-                    color: win.muted
-                    font.pixelSize: 10
-                    opacity: 0.8
-                }
             }
 
             RowLayout {
@@ -339,6 +325,11 @@ ApplicationWindow {
                     color: win.muted
                     font.pixelSize: 11
                     elide: Text.ElideRight
+                }
+                Label {
+                    text: qsTr("Ctrl+Return to send")
+                    color: win.muted
+                    font.pixelSize: 11
                 }
                 Label {
                     text: qsTr("F1 for shortcuts")
