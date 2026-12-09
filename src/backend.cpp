@@ -2,6 +2,7 @@
 
 #include <QDir>
 #include <QJsonDocument>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QJsonValue>
 
@@ -18,6 +19,10 @@ Backend::Backend(QObject *parent)
     : QObject(parent), m_projectPath(QDir::currentPath()), m_status(tr("Checking Omarchy agent…")) {
     connect(&m_process, &QProcess::readyReadStandardOutput, this, &Backend::readOutput);
     connect(&m_process, &QProcess::readyReadStandardError, this, &Backend::readError);
+    connect(&m_process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart)
+            setStatus(tr("Could not start Codex: %1").arg(m_process.errorString()));
+    });
     connect(&m_process, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this, &Backend::processFinished);
     connect(&m_process, &QProcess::stateChanged, this, [this] { emit busyChanged(); });
     connect(&m_agentProbe, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this, &Backend::agentProbeFinished);
@@ -115,6 +120,29 @@ void Backend::appendMessage(const QString &role, const QString &text) {
     emit messagesChanged();
 }
 
+QString Backend::textFromAgentItem(const QJsonObject &item) const {
+    const QString itemType = item.value("type").toString().toLower();
+    if (itemType != "agent_message" && itemType != "agentmessage")
+        return {};
+
+    if (item.value("text").isString())
+        return item.value("text").toString();
+    if (item.value("output_text").isString())
+        return item.value("output_text").toString();
+    if (item.value("content").isString())
+        return item.value("content").toString();
+
+    QString result;
+    const QJsonArray content = item.value("content").toArray();
+    for (const QJsonValue &part : content) {
+        const QJsonObject object = part.toObject();
+        const QString partType = object.value("type").toString().toLower();
+        if (partType == "text" || partType == "output_text" || object.contains("text"))
+            result += object.value("text").toString();
+    }
+    return result;
+}
+
 void Backend::parseEventLine(const QByteArray &line) {
     const QJsonDocument document = QJsonDocument::fromJson(line);
     if (!document.isObject()) {
@@ -127,12 +155,8 @@ void Backend::parseEventLine(const QByteArray &line) {
     const QString type = event.value("type").toString();
     const QJsonObject item = event.value("item").toObject();
     QString text;
-    if (type == "item.completed" || type == "item.updated") {
-        if (item.value("type").toString() == "agent_message")
-            text = item.value("text").toString();
-        if (text.isEmpty())
-            text = item.value("content").toString();
-    }
+    if (type == "item.completed" || type == "item.updated" || type == "item_completed")
+        text = textFromAgentItem(item);
     if (text.isEmpty() && type == "message")
         text = event.value("text").toString();
     if (!text.isEmpty()) {
@@ -168,6 +192,10 @@ void Backend::readError() {
 
 void Backend::processFinished(int exitCode, QProcess::ExitStatus exitStatus) {
     readOutput();
+    if (!m_stdoutBuffer.trimmed().isEmpty()) {
+        parseEventLine(m_stdoutBuffer);
+        m_stdoutBuffer.clear();
+    }
     if (exitStatus != QProcess::NormalExit || exitCode != 0) {
         setStatus(tr("Codex finished with an error (%1)").arg(exitCode));
         return;

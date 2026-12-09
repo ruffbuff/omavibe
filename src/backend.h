@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QProcess>
+#include <QJsonObject>
 #include <QStringList>
 #include <QVariantList>
 
@@ -47,6 +48,7 @@ private:
     void appendMessage(const QString &role, const QString &text);
     void setStatus(const QString &status);
     void parseEventLine(const QByteArray &line);
+    QString textFromAgentItem(const QJsonObject &item) const;
     QString promptFor(const QString &message) const;
 
     QProcess m_process;

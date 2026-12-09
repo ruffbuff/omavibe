@@ -23,6 +23,7 @@
   "Checking Omarchy agent…": "Checking Omarchy agent…",
   "Choose an agent in the Omarchy Agents panel": "Choose an agent in the Omarchy Agents panel",
   "Codex finished with an error (%1)": "Codex finished with an error (%1)",
+  "Could not start Codex: %1": "Could not start Codex: %1",
   "Connected to Codex through Omarchy": "Connected to Codex through Omarchy",
   "Detected %1; this first version uses Codex": "Detected %1; this first version uses Codex",
   "No Omarchy agent is selected": "No Omarchy agent is selected",

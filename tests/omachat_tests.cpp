@@ -177,6 +177,29 @@ private slots:
         QVERIFY(!backend.busy());
     }
 
+    void backendDisplaysCodexAgentMessage() {
+        QTemporaryDir dir;
+        const QString defaultAgent = dir.filePath("omarchy-default-agent");
+        const QString codex = dir.filePath("codex");
+        QVERIFY(write(defaultAgent, "#!/bin/sh\nprintf 'codex\\n'\n"));
+        QVERIFY(write(codex,
+                      "#!/bin/sh\nprintf '%s\\n' '\"type\":\"item.completed\",\"item\":{\"type\":\"AgentMessage\",\"content\":[{\"type\":\"Text\",\"text\":\"Hello from fake Codex\"}]}' | sed 's/^/{/; s/$/}/'\n"));
+        QVERIFY(QFile::setPermissions(defaultAgent, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        QVERIFY(QFile::setPermissions(codex, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+
+        const QByteArray oldPath = qgetenv("PATH");
+        qputenv("PATH", dir.path().toLocal8Bit() + ":" + oldPath);
+        {
+            Backend backend;
+            QTRY_VERIFY_WITH_TIMEOUT(backend.agentAvailable(), 3000);
+            backend.sendMessage("Say hello");
+            QTRY_VERIFY_WITH_TIMEOUT(!backend.busy(), 3000);
+            QCOMPARE(backend.messages().size(), 2);
+            QCOMPARE(backend.messages().last().toMap().value("text").toString(), QString("Hello from fake Codex"));
+        }
+        qputenv("PATH", oldPath);
+    }
+
     void themeFallsBack() {
         QTemporaryDir dir;
         Theme theme(dir.path());
