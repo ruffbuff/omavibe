@@ -29,7 +29,7 @@ Rectangle {
         color: theme.foreground
         selectionColor: theme.accent
         selectedTextColor: theme.accentForeground
-        font.family: "monospace"
+        font.family: theme.monoFamily
         font.pixelSize: root.pixelSize - 1
     }
 

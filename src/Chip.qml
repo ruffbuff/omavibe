@@ -19,16 +19,20 @@ Button {
     topPadding: 0
     bottomPadding: 0
     font.pixelSize: theme.textSize
+    font.weight: Font.Medium
+    scale: root.down ? 0.96 : 1
+    Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
     Keys.onReturnPressed: clicked()
     Keys.onEnterPressed: clicked()
 
     background: Rectangle {
         radius: Math.min(4, theme.radius)
         color: root.active ? theme.tint(theme.accent, root.hovered ? 0.3 : 0.22)
-             : theme.tint(theme.foreground, root.down ? 0.12 : root.hovered ? 0.08 : 0)
+             : theme.tint(theme.foreground, root.hovered ? 0.08 : 0)
         border.color: root.visualFocus ? (theme.colors.bright_foreground || theme.foreground)
                     : root.active ? theme.tint(theme.accent, 0.7) : theme.tint(theme.foreground, 0.2)
         opacity: root.enabled ? 1 : 0.5
+        Behavior on color { ColorAnimation { duration: 150 } }
     }
     contentItem: Row {
         spacing: 7

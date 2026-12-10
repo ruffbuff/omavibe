@@ -14,6 +14,8 @@ ApplicationWindow {
     color: theme.background
     // Controls inherit this, so the whole window follows Omarchy's text size.
     font.pixelSize: theme.textSize
+    font.family: theme.sansFamily
+    font.weight: Font.Normal
 
     Material.theme: theme.light ? Material.Light : Material.Dark
     Material.accent: theme.accent
@@ -315,8 +317,11 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             Layout.bottomMargin: 10
                             text: qsTr("What are we building?")
+                            // The hero line of omarchy.org: monospace, tight.
+                            font.family: theme.monoFamily
                             font.pixelSize: theme.textSize * 2
-                            font.bold: true
+                            font.weight: Font.Medium
+                            font.letterSpacing: -0.5
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.Wrap
                         }
@@ -355,7 +360,8 @@ ApplicationWindow {
                         Label {
                             Layout.fillWidth: true
                             text: backend.artifact.title !== undefined ? backend.artifact.title : ""
-                            font.bold: true
+                            font.family: theme.monoFamily
+                            font.weight: Font.DemiBold
                             elide: Text.ElideRight
                         }
                         ActionButton {
@@ -559,7 +565,7 @@ ApplicationWindow {
             LayoutMirroring.enabled: win.rightToLeft
             LayoutMirroring.childrenInherit: true
             spacing: 8
-            Label { text: qsTr("Keyboard shortcuts"); font.bold: true; font.pixelSize: theme.textSize * 1.6; Layout.bottomMargin: 6 }
+            Label { text: qsTr("Keyboard shortcuts"); font.family: theme.monoFamily; font.weight: Font.DemiBold; font.letterSpacing: -0.3; font.pixelSize: theme.textSize * 1.6; Layout.bottomMargin: 6 }
             Label { text: qsTr("Enter  Send message"); font.weight: Font.Normal }
             Label { text: qsTr("Shift+Enter  New line"); font.weight: Font.Normal }
             Label { text: qsTr("Esc  Stop the answer"); font.weight: Font.Normal }

@@ -11,6 +11,8 @@ Button {
     topPadding: 5
     bottomPadding: 5
     font.pixelSize: theme.textSize
+    scale: control.down ? 0.96 : 1
+    Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
     Keys.onReturnPressed: clicked()
     Keys.onEnterPressed: clicked()
 
@@ -26,8 +28,8 @@ Button {
 
     background: Rectangle {
         radius: Math.min(4, theme.radius)
-        color: control.down ? theme.tint(theme.foreground, 0.14)
-             : control.hovered ? theme.tint(theme.foreground, 0.08) : "transparent"
+        color: control.hovered ? theme.tint(theme.foreground, 0.08) : "transparent"
+        Behavior on color { ColorAnimation { duration: 150 } }
         border.color: control.visualFocus ? (theme.colors.bright_foreground || theme.foreground) : "transparent"
     }
 }

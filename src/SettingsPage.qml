@@ -23,8 +23,10 @@ Item {
             Label {
                 Layout.fillWidth: true
                 text: qsTr("Settings")
+                font.family: theme.monoFamily
                 font.pixelSize: theme.textSize * 1.8
-                font.bold: true
+                font.weight: Font.Medium
+                font.letterSpacing: -0.4
             }
             ActionButton {
                 text: qsTr("Back to chat")
@@ -35,7 +37,7 @@ Item {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
-            Label { text: qsTr("Workspace"); font.bold: true }
+            Label { text: qsTr("Workspace"); font.family: theme.monoFamily; font.weight: Font.DemiBold }
             Label {
                 Layout.fillWidth: true
                 text: qsTr("The folder the agent works in. A new app or web app is created inside it.")
@@ -78,7 +80,7 @@ Item {
             Layout.fillWidth: true
             spacing: 6
             visible: backgrounds.entries.length > 0
-            Label { text: qsTr("Background"); font.bold: true }
+            Label { text: qsTr("Background"); font.family: theme.monoFamily; font.weight: Font.DemiBold }
             Label {
                 Layout.fillWidth: true
                 text: qsTr("An animated ASCII picture behind the chat. With Keep moving off, it moves only while the agent works.")
@@ -123,7 +125,7 @@ Item {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
-            Label { text: qsTr("Permissions"); font.bold: true }
+            Label { text: qsTr("Permissions"); font.family: theme.monoFamily; font.weight: Font.DemiBold }
             Chip {
                 id: editChip
                 objectName: "editSwitch"
@@ -146,7 +148,7 @@ Item {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
-            Label { text: qsTr("Agent"); font.bold: true }
+            Label { text: qsTr("Agent"); font.family: theme.monoFamily; font.weight: Font.DemiBold }
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8

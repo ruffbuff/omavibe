@@ -3,6 +3,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QFontDatabase>
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -49,6 +50,15 @@ Theme::Theme(const QString &directory, QObject *parent, const QString &hyprctl, 
       m_directory(directory.isEmpty() ? QDir::homePath() + "/.local/state/omarchy/current" : directory),
       // The user's own shell.toml overrides the theme's; tests never read it.
       m_userShell(directory.isEmpty() ? QDir::homePath() + "/.config/omarchy/shell.toml" : QString()) {
+    // Geist ships with the app (SIL Open Font License). The monospace is
+    // Omarchy's own default if it is installed, else whatever the system has.
+    for (const char *weight : {"Regular", "Medium", "SemiBold"})
+        QFontDatabase::addApplicationFont(QString(":/fonts/Geist-%1.ttf").arg(weight));
+    m_sans = QFontDatabase::families().contains("Geist") ? "Geist" : QFontDatabase::systemFont(QFontDatabase::GeneralFont).family();
+    const QStringList families = QFontDatabase::families();
+    m_mono = families.contains("JetBrainsMono Nerd Font") ? "JetBrainsMono Nerd Font"
+           : families.contains("JetBrains Mono") ? "JetBrains Mono"
+           : QFontDatabase::systemFont(QFontDatabase::FixedFont).family();
     m_debounce.setSingleShot(true);
     m_debounce.setInterval(80);
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this] { m_debounce.start(); });

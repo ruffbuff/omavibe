@@ -28,18 +28,25 @@ Button {
         // The accent can be light or dark: its own readable color goes on it.
         color: control.primary && control.enabled ? theme.accentForeground
              : control.enabled ? theme.foreground : Qt.alpha(theme.foreground, 0.4)
-        font.bold: control.primary
+        font.weight: Font.Medium
     }
+
+    // omarchy.org's buttons: the accent filled for the main action, lightening
+    // on hover; the rest transparent with a strong border that fills on hover.
+    // Pressing shrinks a button a little, and changes take 150 ms.
+    scale: control.down ? 0.96 : 1
+    Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
 
     background: Rectangle {
         implicitWidth: 72
         implicitHeight: control.controlHeight
         radius: Math.min(4, theme.radius)
         color: control.primary && control.enabled
-            ? Qt.darker(theme.accent, control.down ? 1.2 : control.hovered ? 1.08 : 1)
-            : theme.tint(theme.foreground, !control.enabled ? 0.04 : control.down ? 0.12 : control.hovered ? 0.08 : 0.04)
+            ? Qt.lighter(theme.accent, control.hovered ? 1.14 : 1)
+            : theme.tint(theme.foreground, control.enabled && control.hovered ? 0.08 : 0)
+        Behavior on color { ColorAnimation { duration: 150 } }
         border.color: control.visualFocus ? (theme.colors.bright_foreground || theme.foreground)
-            : control.primary && control.enabled ? Qt.darker(theme.accent, 1.15)
+            : control.primary && control.enabled ? "transparent"
             : theme.tint(theme.foreground, control.enabled ? 0.2 : 0.1)
     }
 }

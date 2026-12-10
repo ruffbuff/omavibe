@@ -21,6 +21,10 @@ class Theme : public QObject {
     Q_PROPERTY(bool light READ light NOTIFY changed)
     Q_PROPERTY(int radius READ radius NOTIFY changed)
     Q_PROPERTY(int textSize READ textSize NOTIFY changed)
+    // The two faces of omarchy.org: Geist for text, a monospace for headings,
+    // labels and code.
+    Q_PROPERTY(QString sansFamily READ sansFamily CONSTANT)
+    Q_PROPERTY(QString monoFamily READ monoFamily CONSTANT)
 
 public:
     // Tests pass a temp directory, a fake hyprctl, and their own event socket.
@@ -40,6 +44,8 @@ public:
     bool light() const { return m_light; }
     int radius() const { return m_radius; }
     int textSize() const { return m_textSize; }
+    QString sansFamily() const { return m_sans; }
+    QString monoFamily() const { return m_mono; }
 
     struct Palette {
         QHash<QString, QColor> colors;
@@ -60,6 +66,8 @@ private:
     QString m_directory;
     QString m_userShell;
     int m_textSize = 12;
+    QString m_sans;
+    QString m_mono;
     QHash<QString, QColor> m_colors;
     bool m_light = false;
     QFileSystemWatcher m_watcher;

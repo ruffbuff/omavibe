@@ -46,3 +46,5 @@ The package will eventually live in `omacom/omarchy-pkgs`; this repository inten
 ## Credits
 
 The ASCII look is inspired by [living-ascii](https://github.com/yusen-dev/living-ascii) by yusen-dev (MIT); the pictures here are drawn by `src/asciifield.cpp`.
+
+The look follows omarchy.org: [Geist](https://github.com/vercel/geist-font) for text (bundled, SIL Open Font License, see `src/fonts/OFL-Geist.txt`), Omarchy's monospace for headings and code, square corners unless Hyprland rounds them, and buttons that fill with the accent or on hover and shrink slightly when pressed.

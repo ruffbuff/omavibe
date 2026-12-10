@@ -129,7 +129,7 @@ Item {
                             Label {
                                 Layout.fillWidth: true
                                 text: entry.modelData.name
-                                font.bold: entry.chosen
+                                font.weight: entry.chosen ? Font.DemiBold : Font.Normal
                                 elide: Text.ElideRight
                             }
                             Label {

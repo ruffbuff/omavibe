@@ -1,5 +1,8 @@
 <RCC>
     <qresource prefix="/">
+        <file alias="fonts/Geist-Regular.ttf">fonts/Geist-Regular.ttf</file>
+        <file alias="fonts/Geist-Medium.ttf">fonts/Geist-Medium.ttf</file>
+        <file alias="fonts/Geist-SemiBold.ttf">fonts/Geist-SemiBold.ttf</file>
         <file alias="Main.qml">Main.qml</file>
         <file alias="knowledge/omarchy.md">knowledge/omarchy.md</file>
         <file alias="MessageText.qml">MessageText.qml</file>
