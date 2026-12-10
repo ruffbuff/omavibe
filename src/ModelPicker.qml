@@ -29,6 +29,7 @@ Item {
         id: chip
         objectName: "modelChip"
         chevron: true
+        expanded: popup.opened
         enabled: !backend.busy && backend.agentAvailable
         text: backend.effort !== "" ? backend.modelName + " · " + root.effortName(backend.effort)
                                     : backend.modelName
@@ -42,6 +43,8 @@ Item {
     Popup {
         id: popup
         objectName: "modelPopup"
+        // Opens upward with its right edge under the chip's, so it stays inside the window.
+        x: root.width - width
         y: -height - 6
         width: 420
         padding: 8

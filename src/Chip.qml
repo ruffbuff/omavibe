@@ -9,6 +9,9 @@ Button {
     property bool active: false
     property bool dot: false
     property bool chevron: false
+    // For one that opens a list: whether the list is open now. The arrow
+    // points sideways while it is closed and down once it is open.
+    property bool expanded: false
 
     implicitHeight: 28
     leftPadding: 10
@@ -50,7 +53,8 @@ Button {
             visible: root.chevron
             anchors.verticalCenter: parent.verticalCenter
             pixel: 2
-            rows: ["#...#", ".#.#.", "..#.."]
+            rows: root.expanded ? ["#...#", ".#.#.", "..#.."]
+                                : ["#..", ".#.", "..#", ".#.", "#.."]
             color: Qt.alpha(theme.foreground, 0.7)
         }
     }

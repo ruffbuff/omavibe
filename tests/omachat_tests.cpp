@@ -759,6 +759,11 @@ private slots:
         QVERIFY(gear);
         QCOMPARE(gear->width(), gear->height());
         QCOMPARE(gear->width(), 22.0 + 2 * 7);
+        // The icon sits in the middle of that square, and moves a pixel when pressed.
+        auto *glyph = gear->findChild<QQuickItem *>("glyph");
+        QVERIFY(glyph);
+        QCOMPARE(glyph->x(), 7.0);
+        QCOMPARE(glyph->y(), 7.0);
 
         auto *help = window->findChild<QObject *>("help");
         QTest::keyClick(window, Qt::Key_F1);
