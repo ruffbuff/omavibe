@@ -353,6 +353,45 @@ ApplicationWindow {
                                     elide: Text.ElideMiddle
                                 }
 
+                                // What Omavibe checked after the agent built something.
+                                Column {
+                                    visible: row.role === "check"
+                                    width: parent.width
+                                    spacing: 3
+                                    Repeater {
+                                        model: row.role === "check" ? row.text.split("\n") : []
+                                        delegate: Row {
+                                            id: checkRow
+                                            required property string modelData
+                                            readonly property var parts: modelData.split("\t")
+                                            readonly property bool good: parts[0] === "ok"
+                                            width: parent.width
+                                            spacing: 8
+                                            Rectangle {
+                                                anchors.verticalCenter: nameLabel.verticalCenter
+                                                width: 8
+                                                height: 8
+                                                radius: 4
+                                                color: checkRow.good ? (theme.colors.green || theme.accent) : win.danger
+                                            }
+                                            Label {
+                                                id: nameLabel
+                                                text: checkRow.parts[1] || ""
+                                                font.pixelSize: win.small
+                                                color: checkRow.good ? win.secondary : win.danger
+                                            }
+                                            Label {
+                                                width: parent.width - x
+                                                text: checkRow.parts[2] || ""
+                                                visible: text !== ""
+                                                font.pixelSize: win.small
+                                                color: win.tertiary
+                                                elide: Text.ElideRight
+                                            }
+                                        }
+                                    }
+                                }
+
                                 // The answer: prose and code blocks in order.
                                 AnswerView {
                                     visible: row.role === "assistant"
@@ -599,8 +638,8 @@ ApplicationWindow {
                     }
                 }
 
-                    // Starting points: they fill in the message and wait, the
-                    // person finishes it and sends it.
+                    // What to build: it picks the part of the briefing the agent
+                    // gets, so it starts at once instead of asking which kind.
                     Item {
                         Layout.fillWidth: true
                         Layout.preferredHeight: chatPage.empty ? 28 : 0
@@ -612,19 +651,21 @@ ApplicationWindow {
                             spacing: 8
                             Repeater {
                                 model: [
-                                    { label: qsTr("New app"), prompt: qsTr("Make a new Omarchy app: ") },
-                                    { label: qsTr("Web app"), prompt: qsTr("Make an Omarchy web app: ") },
-                                    { label: qsTr("Game"), prompt: qsTr("Make a browser game for Game Vibes: ") },
-                                    { label: qsTr("Review project"), prompt: qsTr("Review this project and suggest what to fix or improve.") }
+                                    { label: qsTr("New app"), kind: "app" },
+                                    { label: qsTr("Web app"), kind: "webapp" },
+                                    { label: qsTr("Game"), kind: "game" },
+                                    { label: qsTr("Theme"), kind: "theme" },
+                                    { label: qsTr("Plugin"), kind: "plugin" }
                                 ]
                                 delegate: Chip {
                                     required property var modelData
+                                    objectName: "kind-" + modelData.kind
                                     text: modelData.label
+                                    active: backend.kind === modelData.kind
                                     enabled: backend.agentAvailable
                                     onClicked: {
-                                        messageField.text = modelData.prompt
+                                        backend.kind = active ? "" : modelData.kind
                                         messageField.forceActiveFocus()
-                                        messageField.cursorPosition = messageField.length
                                     }
                                 }
                             }
@@ -660,6 +701,15 @@ ApplicationWindow {
                         color: win.secondary
                         font.pixelSize: win.small
                         elide: Text.ElideRight
+                    }
+                    // What this conversation builds, when it was chosen.
+                    Label {
+                        objectName: "kindLabel"
+                        visible: backend.kind !== ""
+                        text: ({ app: qsTr("New app"), webapp: qsTr("Web app"), game: qsTr("Game"),
+                                 theme: qsTr("Theme"), plugin: qsTr("Plugin") })[backend.kind] || ""
+                        color: theme.accent
+                        font.pixelSize: win.small
                     }
                     // Where the agent works; a click changes it in the settings.
                     Label {

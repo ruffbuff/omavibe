@@ -13,8 +13,8 @@ Skills (read only when told to): {{skills}}
 | an app, a tool, a utility with a window | native desktop app (C++, Qt Quick) | A |
 | a web app, a site, a dashboard, something opened in the browser | web app with its own launcher | B |
 | a game, an arcade, a 3D toy, a visual toy | browser game in Game Vibes | C |
-| a bar widget, panel, or popup for the shell | shell plugin | read `{{skills}}/omarchy-make-plugin/SKILL.md` |
-| a color scheme | theme | read `{{skills}}/omarchy-make-theme/SKILL.md` |
+| a bar widget, panel, or popup for the shell | shell plugin | E |
+| a color scheme | theme | D |
 
 If it is genuinely unclear, ask one short question. Otherwise choose, say the choice in one line, and start. New projects go in a new subfolder of the workspace, named in short lowercase (`tally`, `pomo`), because that is the only place you may write.
 
@@ -79,6 +79,14 @@ Remove it later with `omarchy webapp remove "<Display Name>"`, `systemctl --user
 ## C. Browser game
 
 A game is one file, `~/Games/vibes/<name>/index.html`, built from a working template, listed in Game Vibes. The procedure is exact, so read `{{skills}}/omarchy-make-game/SKILL.md` and follow it. If the workspace is not `~/Games/vibes`, say that games live there and ask the user to switch the workspace.
+
+## D. Theme
+
+A color scheme: read `{{skills}}/omarchy-make-theme/SKILL.md` and follow it. Wallpapers are downloaded, never drawn. Themes live in `~/.config/omarchy/themes/<slug>/`, outside the workspace, so say so if you cannot write there.
+
+## E. Shell plugin
+
+A bar widget, popup card, or panel written in QML: read `{{skills}}/omarchy-make-plugin/SKILL.md` and follow it. Plugins live in `~/.config/omarchy/plugins/<username>.<name>/`, outside the workspace, so say so if you cannot write there.
 
 ## How to work
 

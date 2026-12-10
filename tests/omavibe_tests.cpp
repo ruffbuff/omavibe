@@ -21,6 +21,7 @@
 #include "backgrounds.h"
 #include "migration.h"
 #include "markdown.h"
+#include "projectchecks.h"
 #include "theme.h"
 #include "translator.h"
 
@@ -1027,6 +1028,22 @@ private slots:
             window->grabWindow().save(shot);
         }
 
+        // A conversation that was checked: the card of results and the chosen kind.
+        if (const QString shot = qEnvironmentVariable("OMAVIBE_TEST_SHOT_CHECKS"); !shot.isEmpty()) {
+            QJsonObject saved{{"id", "20260101-000000000"}, {"title", "Tally"}, {"kind", "app"},
+                              {"messages", QJsonArray{QJsonObject{{"role", "user"}, {"text", "Make a tally counter"}},
+                                                      QJsonObject{{"role", "assistant"}, {"text", "Built it in ~/Work/tally."}},
+                                                      QJsonObject{{"role", "check"},
+                                                                  {"text", "ok\tQML lint\nok\tTests\nok\tLook\nfail\tDanish\tThe label is cut off in Danish\nok\tArabic"}}}}};
+            QDir().mkpath(m_data.filePath("history"));
+            QVERIFY(write(m_data.filePath("history/20260101-000000000.json"), QJsonDocument(saved).toJson()));
+            backend.refreshAgent();
+            QTest::qWait(300);
+            backend.openSession("20260101-000000000");
+            QTest::qWait(500);
+            window->grabWindow().save(shot);
+        }
+
         // The settings hold the workspace: Ctrl+, opens them, Esc goes back.
         QTest::keyClick(window, Qt::Key_Comma, Qt::ControlModifier);
         QTRY_COMPARE(window->property("page").toInt(), 1);
@@ -1037,6 +1054,129 @@ private slots:
 
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);
+        qputenv("PATH", oldPath);
+    }
+
+    void briefingFollowsTheChosenKind() {
+        Backend backend;
+        const QString everything = backend.briefing();
+        backend.setKind("webapp");
+        const QString web = backend.briefing();
+        QVERIFY(!web.contains("{{"));
+        QVERIFY(web.contains("omarchy webapp install"));
+        QVERIFY(web.contains("How to work"));
+        // The other kinds are left out: a shorter briefing, and no question about which.
+        QVERIFY(!web.contains("omarchy-make-app/scaffold"));
+        QVERIFY(!web.contains("Game Vibes"));
+        QVERIFY(web.size() < everything.size() * 0.7);
+        backend.setKind("theme");
+        QVERIFY(backend.briefing().contains("omarchy-make-theme/SKILL.md"));
+        backend.setKind("nonsense");
+        QCOMPARE(backend.kind(), QString());
+        QCOMPARE(backend.briefing(), everything);
+    }
+
+    void qmllintProblemsIgnoreTheKnownOne() {
+        const QString text = "Warning: src/Main.qml:3:1: Member \"layoutDirection\" not found on type \"QQmlApplication\" [missing-property]\n"
+                             "   code\n   ^^^\n"
+                             "Warning: src/Main.qml:9:5: Property \"padding\" not found on type \"Rectangle\" [missing-property]\n"
+                             "Error: src/B.qml:1:1: Syntax error\n";
+        const QStringList problems = ProjectChecks::lintProblems(text);
+        QCOMPARE(problems.size(), 2);
+        QVERIFY(problems.first().contains("padding"));
+        QVERIFY(ProjectChecks::lintProblems("").isEmpty());
+        QCOMPARE(ProjectChecks::tail("a\nb\nc\nd", 2), QString("c\nd"));
+    }
+
+    void projectChecksRunTheAppsChecks() {
+        QTemporaryDir tools, project;
+        QVERIFY(QDir(project.path()).mkpath("src"));
+        QVERIFY(QDir(project.path()).mkpath("bin"));
+        QVERIFY(QDir(project.path()).mkpath("build"));
+        QVERIFY(write(project.filePath("src/Main.qml"), "import QtQuick\nItem {}\n"));
+        QVERIFY(write(project.filePath("build/tally"), "#!/bin/sh\n"));
+        QVERIFY(write(project.filePath("bin/test"), "#!/bin/sh\nexit 0\n"));
+        // qmllint is told by the environment, and `omarchy agent look` is on the PATH.
+        QVERIFY(write(tools.filePath("qmllint"), "#!/bin/sh\necho \"Warning: src/Main.qml:2:1: fake problem\"\n"));
+        QVERIFY(write(tools.filePath("omarchy"), "#!/bin/sh\necho \"/tmp/look-test1234.png\"\n"));
+        for (const QString &file : {tools.filePath("qmllint"), tools.filePath("omarchy"), project.filePath("build/tally"),
+                                    project.filePath("bin/test")})
+            QVERIFY(QFile::setPermissions(file, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        const QByteArray oldPath = qgetenv("PATH");
+        qputenv("PATH", tools.path().toLocal8Bit() + ":" + oldPath);
+        qputenv("OMAVIBE_QMLLINT", tools.filePath("qmllint").toLocal8Bit());
+
+        auto runChecks = [&]() {
+            ProjectChecks checks;
+            QSignalSpy finished(&checks, &ProjectChecks::finished);
+            checks.start("app", project.path(), "tally");
+            return std::pair<QVariantList, bool>{finished.wait(20000) ? finished.first().first().toList() : QVariantList(),
+                                                 checks.running()};
+        };
+        // A lint problem is a failed check, and the tests and looks still run.
+        auto [results, running] = runChecks();
+        QVERIFY(!running);
+        QCOMPARE(results.size(), 6); // lint, tests, and four looks
+        QCOMPARE(results.at(0).toMap().value("ok").toBool(), false);
+        QVERIFY(results.at(0).toMap().value("detail").toString().contains("fake problem"));
+        QVERIFY(results.at(1).toMap().value("ok").toBool());
+        for (int i = 2; i < 6; ++i) {
+            QVERIFY(results.at(i).toMap().value("ok").toBool());
+            QCOMPARE(results.at(i).toMap().value("image").toString(), QString("/tmp/look-test1234.png"));
+        }
+
+        // Failing tests end the run: how it looks means little until they pass.
+        QVERIFY(write(tools.filePath("qmllint"), "#!/bin/sh\n"));
+        QVERIFY(write(project.filePath("bin/test"), "#!/bin/sh\necho 'FAIL: 1 test'\nexit 1\n"));
+        std::tie(results, running) = runChecks();
+        QCOMPARE(results.size(), 2);
+        QVERIFY(results.at(0).toMap().value("ok").toBool());
+        QCOMPARE(results.at(1).toMap().value("ok").toBool(), false);
+        QVERIFY(results.at(1).toMap().value("detail").toString().contains("FAIL: 1 test"));
+
+        qunsetenv("OMAVIBE_QMLLINT");
+        qputenv("PATH", oldPath);
+    }
+
+    void backendChecksWhatItBuiltAndSendsFailuresBack() {
+        QTemporaryDir dir, workspace;
+        // A web app without its index.html: the check fails every time.
+        QVERIFY(QDir(workspace.path()).mkpath("tally"));
+        QVERIFY(write(workspace.filePath("tally/install.sh"), "name=\"tally\"; title=\"Tally\"; port=8744\n"));
+        QVERIFY(write(dir.filePath("omarchy-default-agent"), "#!/bin/sh\nprintf 'claude\\n'\n"));
+        QVERIFY(write(dir.filePath("claude"),
+                      "#!/bin/sh\necho run >> \"" + dir.filePath("runs").toUtf8() + "\"\n"
+                      "echo '{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"tool_use\",\"name\":\"Write\","
+                      "\"input\":{\"file_path\":\"" + workspace.filePath("tally/install.sh").toUtf8()
+                          + "\"}},{\"type\":\"text\",\"text\":\"Built\"}]}}'\n"));
+        for (const char *name : {"omarchy-default-agent", "claude"})
+            QVERIFY(QFile::setPermissions(dir.filePath(name), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        const QByteArray oldPath = qgetenv("PATH");
+        qputenv("PATH", dir.path().toLocal8Bit() + ":" + oldPath);
+        {
+            Backend backend;
+            QTRY_VERIFY_WITH_TIMEOUT(backend.agentAvailable(), 3000);
+            backend.setProjectPath(workspace.path());
+            backend.setKind("webapp");
+            backend.setCanEdit(true);
+            backend.sendMessage("Build it");
+            // The agent runs, is checked, is told what failed, twice, and then it is left to the person.
+            QTRY_VERIFY_WITH_TIMEOUT(lines(dir.filePath("runs")) == 3 && !backend.busy(), 20000);
+            int users = 0, cards = 0;
+            for (const QVariant &message : backend.messages()) {
+                users += message.toMap().value("role") == "user";
+                cards += message.toMap().value("role") == "check";
+            }
+            QCOMPARE(users, 1);
+            QCOMPARE(cards, 3);
+            QVERIFY(backend.status().contains("problems"));
+            // The kind is kept with the conversation.
+            const QString id = backend.sessionId();
+            backend.clearConversation();
+            QCOMPARE(backend.kind(), QString());
+            backend.openSession(id);
+            QCOMPARE(backend.kind(), QString("webapp"));
+        }
         qputenv("PATH", oldPath);
     }
 

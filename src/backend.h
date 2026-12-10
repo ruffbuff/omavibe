@@ -10,6 +10,7 @@
 #include <QVariantMap>
 
 #include "folderpicker.h"
+#include "projectchecks.h"
 
 class Backend : public QObject {
     Q_OBJECT
@@ -41,6 +42,10 @@ class Backend : public QObject {
     // The Omarchy themes on offer and the one in use (names as Omarchy lists them).
     Q_PROPERTY(QStringList themes READ themes NOTIFY themesChanged)
     Q_PROPERTY(QString currentTheme READ currentTheme NOTIFY themesChanged)
+    // What the person chose to build: "app", "webapp", "game", "theme", "plugin",
+    // or empty to let the agent decide. It picks the part of the briefing the
+    // agent gets, and is kept with the conversation.
+    Q_PROPERTY(QString kind READ kind WRITE setKind NOTIFY kindChanged)
     Q_PROPERTY(QString liveText READ liveText NOTIFY liveTextChanged)
     // Earlier conversations, newest first: {id, title, updated, workspace}.
     Q_PROPERTY(QVariantList sessions READ sessions NOTIFY sessionsChanged)
@@ -54,7 +59,7 @@ public:
     QString agent() const { return m_agent; }
     QString projectPath() const { return m_projectPath; }
     QVariantList messages() const { return m_messages; }
-    bool busy() const { return m_process.state() != QProcess::NotRunning; }
+    bool busy() const { return m_process.state() != QProcess::NotRunning || m_checks.running(); }
     QString status() const { return m_status; }
     QString activity() const { return m_activity; }
     bool agentAvailable() const { return (m_agent == "codex" || m_agent == "claude") && m_agentAvailable; }
@@ -82,6 +87,8 @@ public:
     void setProjectPath(const QString &path);
     void setCanEdit(bool canEdit);
     void setModel(const QString &id);
+    QString kind() const { return m_kind; }
+    void setKind(const QString &kind);
     void setEffort(const QString &effort);
 
     // What the agent is told before the first message: Omarchy's way of
@@ -120,6 +127,7 @@ signals:
     void sidebarChanged();
     void zoomChanged();
     void themesChanged();
+    void kindChanged();
 
 private slots:
     void readOutput();
@@ -132,6 +140,9 @@ private:
     QString dataDirectory() const;
     void noteScreenshots(const QString &text);
     void commitLive();
+    void run(const QString &message, bool visible);
+    void startChecks();
+    void checksFinished(const QVariantList &results);
     void saveSession();
     void loadSessions();
     void learnModel(const QString &id);
@@ -157,6 +168,9 @@ private:
     QProcess m_process;
     QProcess m_agentProbe;
     QProcess m_installer;
+    ProjectChecks m_checks;
+    QString m_kind;
+    int m_autoFixes = 0;
     FolderPicker m_picker;
     QStringList m_touched;
     QVariantMap m_artifact;

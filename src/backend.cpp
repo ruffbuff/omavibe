@@ -1,6 +1,7 @@
 #include "backend.h"
 
 #include <QDir>
+#include <QHash>
 #include <QDateTime>
 #include <QFileInfo>
 #include <QSaveFile>
@@ -70,6 +71,12 @@ Backend::Backend(QObject *parent)
     });
     connect(&m_process, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this, &Backend::processFinished);
     connect(&m_process, &QProcess::stateChanged, this, [this] { emit busyChanged(); });
+    connect(&m_checks, &ProjectChecks::runningChanged, this, [this] { emit busyChanged(); });
+    connect(&m_checks, &ProjectChecks::progress, this, [this](const QString &what) {
+        setActivity(what + QChar(0x2026));
+        setStatus(what + QChar(0x2026));
+    });
+    connect(&m_checks, &ProjectChecks::finished, this, &Backend::checksFinished);
     // What `omarchy theme` reports, read when the theme menu opens.
     connect(&m_themeList, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this, [this](int code, QProcess::ExitStatus) {
         if (code != 0)
@@ -166,7 +173,34 @@ QString Backend::briefing() const {
     text.replace("{{skills}}", skillsDirectory());
     text.replace("{{mode}}", m_canEdit ? "Mode: you can edit files in the workspace and run build commands."
                                        : "Mode: read-only. You cannot write files or run commands.");
-    return text;
+    // The person already said what to build: give the agent only that part
+    // (and how to work), not the choice between all of them. A shorter
+    // briefing is cheaper and the agent starts sooner.
+    static const QHash<QString, QString> sections{{"app", "## A."}, {"webapp", "## B."}, {"game", "## C."},
+                                                  {"theme", "## D."}, {"plugin", "## E."}};
+    static const QHash<QString, QString> names{{"app", "a native desktop app"}, {"webapp", "a web app"},
+                                               {"game", "a browser game"}, {"theme", "a theme"},
+                                               {"plugin", "a shell plugin"}};
+    if (!sections.contains(m_kind))
+        return text;
+    const QStringList parts = text.split(QRegularExpression("(?m)^(?=## )"));
+    QString result = parts.value(0).trimmed() + "\n\nThe person chose what to build: " + names.value(m_kind)
+                     + ". Do not ask which kind it is; start on it.\n\n";
+    for (const QString &part : parts)
+        if (part.startsWith(sections.value(m_kind)) || part.startsWith("## How to work"))
+            result += part.trimmed() + "\n\n";
+    return result.trimmed() + "\n";
+}
+
+void Backend::setKind(const QString &kind) {
+    static const QStringList kinds{"app", "webapp", "game", "theme", "plugin"};
+    const QString value = kinds.contains(kind) ? kind : QString();
+    if (value == m_kind)
+        return;
+    m_kind = value;
+    emit kindChanged();
+    if (!m_messages.isEmpty())
+        saveSession();
 }
 
 QString Backend::promptFor(const QString &message) const {
@@ -196,9 +230,16 @@ QStringList Backend::claudeAllowedTools() const {
 }
 
 void Backend::sendMessage(const QString &message) {
-    const QString trimmed = message.trimmed();
-    if (trimmed.isEmpty() || busy())
+    if (message.trimmed().isEmpty() || busy())
         return;
+    m_autoFixes = 0;
+    run(message.trimmed(), true);
+}
+
+// One run of the agent. A message that is not `visible` is Omavibe's own, the
+// failed checks sent back for fixing: it is kept for the agent, not shown as
+// something the person said.
+void Backend::run(const QString &trimmed, bool visible) {
     if (!agentAvailable()) {
         setStatus(m_agent.isEmpty() ? tr("No Omarchy agent is selected")
                                     : tr("Omavibe supports Codex and Claude; Omarchy selected %1").arg(m_agent));
@@ -212,8 +253,12 @@ void Backend::sendMessage(const QString &message) {
     m_shots.clear();
     m_live.clear();
     m_streamedBlocks = 0;
-    appendMessage("user", trimmed);
-    m_conversation << "User: " + trimmed;
+    if (visible) {
+        appendMessage("user", trimmed);
+        m_conversation << "User: " + trimmed;
+    } else {
+        m_conversation << "User (sent by Omavibe after its checks): " + trimmed;
+    }
     saveSession();
     setActivity(tr("Working…"));
     setStatus(tr("Thinking with %1…").arg(agentName()));
@@ -256,6 +301,12 @@ void Backend::sendMessage(const QString &message) {
 void Backend::stop() {
     if (!busy())
         return;
+    if (m_checks.running()) {
+        m_checks.cancel();
+        setActivity({});
+        setStatus(tr("Stopped"));
+        return;
+    }
     m_stopped = true;
     m_process.terminate();
 }
@@ -268,6 +319,8 @@ void Backend::clearConversation() {
     m_artifact.clear();
     m_sessionId.clear();
     m_sessionTitle.clear();
+    m_kind.clear();
+    emit kindChanged();
     emit sessionsChanged();
     emit messagesChanged();
     emit artifactChanged();
@@ -558,6 +611,7 @@ void Backend::processFinished(int exitCode, QProcess::ExitStatus exitStatus) {
         m_conversation << "Assistant: " + m_answer;
     setStatus(tr("Ready"));
     detectArtifact();
+    startChecks();
 
     // A long run is often left in the background: say when it is done.
     if (m_runTime.elapsed() > 10000 && QGuiApplication::platformName() != "offscreen"
@@ -905,6 +959,7 @@ void Backend::saveSession() {
     object["messages"] = QJsonArray::fromVariantList(m_messages);
     object["conversation"] = QJsonArray::fromStringList(m_conversation);
     object["artifact"] = QJsonObject::fromVariantMap(m_artifact);
+    object["kind"] = m_kind;
 
     const QString folder = dataDirectory() + "/history";
     QDir().mkpath(folder);
@@ -954,6 +1009,8 @@ void Backend::openSession(const QString &id) {
     for (const QJsonValue &line : object.value("conversation").toArray())
         m_conversation << line.toString();
     m_artifact = object.value("artifact").toObject().toVariantMap();
+    m_kind.clear();
+    setKind(object.value("kind").toString());
     m_live.clear();
     const QString workspace = object.value("workspace").toString();
     if (!workspace.isEmpty() && QDir(workspace).exists())
@@ -1000,4 +1057,53 @@ void Backend::renameSession(const QString &id, const QString &title) {
     if (id == m_sessionId)
         m_sessionTitle = name;
     loadSessions();
+}
+
+// What the agent built is checked by Omavibe, not left to the agent's word:
+// only when it was allowed to edit and wrote something, and only for what has
+// a check (an app, a web app, a game).
+void Backend::startChecks() {
+    const QString kind = m_artifact.value("kind").toString();
+    if (!m_canEdit || m_touched.isEmpty() || m_stopped || m_checks.running()
+        || (kind != "app" && kind != "webapp" && kind != "game"))
+        return;
+    setActivity(tr("Checking…"));
+    m_checks.start(kind, m_artifact.value("dir").toString(), m_artifact.value("title").toString());
+}
+
+// The results are a card in the chat. When something failed the agent gets
+// the failures to fix, twice at most, so a stubborn problem ends up with the
+// person instead of looping.
+void Backend::checksFinished(const QVariantList &results) {
+    QStringList lines, images, failures;
+    for (const QVariant &entry : results) {
+        const QVariantMap result = entry.toMap();
+        const bool ok = result.value("ok").toBool();
+        const QString name = result.value("name").toString();
+        const QString detail = result.value("detail").toString();
+        lines << (ok ? "ok" : "fail") + QString("\t") + name + "\t" + detail.section('\n', 0, 0).left(160);
+        if (!ok)
+            failures << "- " + name + ":\n" + detail;
+        if (!result.value("image").toString().isEmpty())
+            images << result.value("image").toString();
+    }
+    setActivity({});
+    if (lines.isEmpty())
+        return;
+    appendMessage("check", lines.join('\n'));
+    noteScreenshots(images.join('\n'));
+    if (failures.isEmpty()) {
+        setStatus(tr("All checks passed"));
+    } else if (m_autoFixes < 2 && agentAvailable()) {
+        ++m_autoFixes;
+        setStatus(tr("The checks found problems, %1 is fixing them").arg(agentName()));
+        run(QStringLiteral("Omavibe ran its checks on what you built and some failed. Fix the causes, run the failing "
+                           "command yourself to confirm, and stop; Omavibe checks again.\n\n")
+                + failures.join("\n\n"),
+            false);
+        return;
+    } else {
+        setStatus(tr("The checks found problems"));
+    }
+    saveSession();
 }
