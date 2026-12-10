@@ -1,3 +1,71 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <rect width="64" height="64" rx="14" fill="#FFD60A"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" shape-rendering="crispEdges">
+  <title>Omachat</title>
+  <desc>A pixel speech bubble with stepped corners, as in the Omarchy mark, holding a shell prompt and a cursor, on a dark tile with a hard shadow.</desc>
+  <!-- The tile; one hard shadow, as the other Omarchy apps. -->
+  <rect x="64" y="72" width="384" height="384" rx="48" fill="#0e0e14"/>
+  <rect x="64" y="64" width="384" height="384" rx="48" fill="#1a1b26" stroke="#414868" stroke-width="3" shape-rendering="geometricPrecision"/>
+  <g>
+    <rect x="146" y="132" width="240" height="20" fill="#0e0e14"/>
+    <rect x="126" y="152" width="20" height="20" fill="#0e0e14"/>
+    <rect x="386" y="152" width="20" height="20" fill="#0e0e14"/>
+    <rect x="106" y="172" width="20" height="20" fill="#0e0e14"/>
+    <rect x="406" y="172" width="20" height="20" fill="#0e0e14"/>
+    <rect x="106" y="192" width="20" height="20" fill="#0e0e14"/>
+    <rect x="146" y="192" width="40" height="20" fill="#0e0e14"/>
+    <rect x="406" y="192" width="20" height="20" fill="#0e0e14"/>
+    <rect x="106" y="212" width="20" height="20" fill="#0e0e14"/>
+    <rect x="166" y="212" width="40" height="20" fill="#0e0e14"/>
+    <rect x="406" y="212" width="20" height="20" fill="#0e0e14"/>
+    <rect x="106" y="232" width="20" height="20" fill="#0e0e14"/>
+    <rect x="186" y="232" width="40" height="20" fill="#0e0e14"/>
+    <rect x="406" y="232" width="20" height="20" fill="#0e0e14"/>
+    <rect x="106" y="252" width="20" height="20" fill="#0e0e14"/>
+    <rect x="166" y="252" width="40" height="20" fill="#0e0e14"/>
+    <rect x="406" y="252" width="20" height="20" fill="#0e0e14"/>
+    <rect x="106" y="272" width="20" height="20" fill="#0e0e14"/>
+    <rect x="146" y="272" width="40" height="20" fill="#0e0e14"/>
+    <rect x="266" y="272" width="100" height="20" fill="#0e0e14"/>
+    <rect x="406" y="272" width="20" height="20" fill="#0e0e14"/>
+    <rect x="106" y="292" width="20" height="20" fill="#0e0e14"/>
+    <rect x="406" y="292" width="20" height="20" fill="#0e0e14"/>
+    <rect x="126" y="312" width="20" height="20" fill="#0e0e14"/>
+    <rect x="386" y="312" width="20" height="20" fill="#0e0e14"/>
+    <rect x="146" y="332" width="240" height="20" fill="#0e0e14"/>
+    <rect x="166" y="352" width="60" height="20" fill="#0e0e14"/>
+    <rect x="166" y="372" width="20" height="20" fill="#0e0e14"/>
+  </g>
+  <g>
+    <rect x="136" y="122" width="240" height="20" fill="#9ece6a"/>
+    <rect x="116" y="142" width="20" height="20" fill="#9ece6a"/>
+    <rect x="376" y="142" width="20" height="20" fill="#9ece6a"/>
+    <rect x="96" y="162" width="20" height="20" fill="#9ece6a"/>
+    <rect x="396" y="162" width="20" height="20" fill="#9ece6a"/>
+    <rect x="96" y="182" width="20" height="20" fill="#9ece6a"/>
+    <rect x="396" y="182" width="20" height="20" fill="#9ece6a"/>
+    <rect x="96" y="202" width="20" height="20" fill="#9ece6a"/>
+    <rect x="396" y="202" width="20" height="20" fill="#9ece6a"/>
+    <rect x="96" y="222" width="20" height="20" fill="#9ece6a"/>
+    <rect x="396" y="222" width="20" height="20" fill="#9ece6a"/>
+    <rect x="96" y="242" width="20" height="20" fill="#9ece6a"/>
+    <rect x="396" y="242" width="20" height="20" fill="#9ece6a"/>
+    <rect x="96" y="262" width="20" height="20" fill="#9ece6a"/>
+    <rect x="396" y="262" width="20" height="20" fill="#9ece6a"/>
+    <rect x="96" y="282" width="20" height="20" fill="#9ece6a"/>
+    <rect x="396" y="282" width="20" height="20" fill="#9ece6a"/>
+    <rect x="116" y="302" width="20" height="20" fill="#9ece6a"/>
+    <rect x="376" y="302" width="20" height="20" fill="#9ece6a"/>
+    <rect x="136" y="322" width="240" height="20" fill="#9ece6a"/>
+    <rect x="156" y="342" width="60" height="20" fill="#9ece6a"/>
+    <rect x="156" y="362" width="20" height="20" fill="#9ece6a"/>
+  </g>
+  <g>
+    <rect x="136" y="182" width="40" height="20" fill="#c0caf5"/>
+    <rect x="156" y="202" width="40" height="20" fill="#c0caf5"/>
+    <rect x="176" y="222" width="40" height="20" fill="#c0caf5"/>
+    <rect x="156" y="242" width="40" height="20" fill="#c0caf5"/>
+    <rect x="136" y="262" width="40" height="20" fill="#c0caf5"/>
+  </g>
+  <g>
+    <rect x="256" y="262" width="100" height="20" fill="#bb9af7"/>
+  </g>
 </svg>

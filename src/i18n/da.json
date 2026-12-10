@@ -1,6 +1,5 @@
 {
   "Clear": "Ryd",
-  "Clear conversation": "Ryd samtale",
   "Ctrl+N  Clear conversation": "Ctrl+N  Ryd samtale",
   "Ctrl+Q  Quit": "Ctrl+Q  Afslut",
   "Describe what you want to build…": "Beskriv, hvad du vil bygge…",
@@ -24,7 +23,6 @@
   "Omachat supports Codex and Claude; Omarchy selected %1": "Omachat understøtter Codex og Claude; Omarchy valgte %1",
   "Thinking with %1…": "%1 tænker…",
   "Can edit files": "Kan redigere filer",
-  "Let the agent change files in the workspace": "Lad agenten ændre filer i arbejdsområdet",
   "Ctrl+E  Allow or block file edits": "Ctrl+E  Tillad eller bloker filændringer",
   "Enter  Send message": "Enter  Send besked",
   "Esc  Stop the answer": "Esc  Stop svaret",
@@ -70,5 +68,22 @@
   "Show folder": "Vis mappe",
   "The desktop's folder chooser is not available": "Skrivebordets mappevælger er ikke tilgængelig",
   "The folder the agent works in. A new app or web app is created inside it.": "Mappen, agenten arbejder i. En ny app eller webapp oprettes i den.",
-  "The installation failed": "Installationen mislykkedes"
+  "The installation failed": "Installationen mislykkedes",
+  "Choose the model (Ctrl+M)": "Vælg model (Ctrl+M)",
+  "Clear conversation (Ctrl+N)": "Ryd samtale (Ctrl+N)",
+  "Ctrl+M  Choose the model": "Ctrl+M  Vælg model",
+  "Default": "Standard",
+  "Default model": "Standardmodel",
+  "Effort": "Indsats",
+  "Extra high": "Ekstra høj",
+  "High": "Høj",
+  "Let the agent change files in the workspace (Ctrl+E)": "Lad agenten ændre filer i arbejdsområdet (Ctrl+E)",
+  "Low": "Lav",
+  "Max": "Maks",
+  "Medium": "Middel",
+  "Model": "Model",
+  "Set in the agent: %1": "Sat i agenten: %1",
+  "Settings (Ctrl+,)": "Indstillinger (Ctrl+,)",
+  "Ultra": "Ultra",
+  "What the agent is set to use": "Det, agenten er sat til at bruge"
 }

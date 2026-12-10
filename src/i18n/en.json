@@ -1,6 +1,5 @@
 {
   "Clear": "Clear",
-  "Clear conversation": "Clear conversation",
   "Ctrl+N  Clear conversation": "Ctrl+N  Clear conversation",
   "Ctrl+Q  Quit": "Ctrl+Q  Quit",
   "Describe what you want to build…": "Describe what you want to build…",
@@ -24,7 +23,6 @@
   "Omachat supports Codex and Claude; Omarchy selected %1": "Omachat supports Codex and Claude; Omarchy selected %1",
   "Thinking with %1…": "Thinking with %1…",
   "Can edit files": "Can edit files",
-  "Let the agent change files in the workspace": "Let the agent change files in the workspace",
   "Ctrl+E  Allow or block file edits": "Ctrl+E  Allow or block file edits",
   "Enter  Send message": "Enter  Send message",
   "Esc  Stop the answer": "Esc  Stop the answer",
@@ -70,5 +68,22 @@
   "Show folder": "Show folder",
   "The desktop's folder chooser is not available": "The desktop's folder chooser is not available",
   "The folder the agent works in. A new app or web app is created inside it.": "The folder the agent works in. A new app or web app is created inside it.",
-  "The installation failed": "The installation failed"
+  "The installation failed": "The installation failed",
+  "Choose the model (Ctrl+M)": "Choose the model (Ctrl+M)",
+  "Clear conversation (Ctrl+N)": "Clear conversation (Ctrl+N)",
+  "Ctrl+M  Choose the model": "Ctrl+M  Choose the model",
+  "Default": "Default",
+  "Default model": "Default model",
+  "Effort": "Effort",
+  "Extra high": "Extra high",
+  "High": "High",
+  "Let the agent change files in the workspace (Ctrl+E)": "Let the agent change files in the workspace (Ctrl+E)",
+  "Low": "Low",
+  "Max": "Max",
+  "Medium": "Medium",
+  "Model": "Model",
+  "Set in the agent: %1": "Set in the agent: %1",
+  "Settings (Ctrl+,)": "Settings (Ctrl+,)",
+  "Ultra": "Ultra",
+  "What the agent is set to use": "What the agent is set to use"
 }

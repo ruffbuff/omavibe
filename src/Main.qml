@@ -41,6 +41,7 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+,"; onActivated: win.page = win.page === 0 ? 1 : 0 }
     Shortcut { sequence: "Ctrl+L"; onActivated: { win.page = 1; settings.focusFolder() } }
     Shortcut { sequence: "Ctrl+E"; enabled: !backend.busy; onActivated: backend.canEdit = !backend.canEdit }
+    Shortcut { sequence: "Ctrl+M"; enabled: win.page === 0 && !backend.busy; onActivated: modelPicker.open() }
     Shortcut { sequence: "Ctrl+N"; enabled: !backend.busy; onActivated: backend.clearConversation() }
     Shortcut { sequence: "Ctrl+Return"; enabled: win.page === 0 && backend.artifact.label !== undefined && !backend.busy
                onActivated: backend.launchArtifact() }
@@ -90,47 +91,39 @@ ApplicationWindow {
             ColumnLayout {
                 spacing: 12
 
+                // Only the way to the settings; everything else is in the composer.
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 4
-
-                    // Where the agent works, a click away from changing it.
-                    Button {
-                        id: workspaceButton
-                        flat: true
-                        text: backend.projectPath.split("/").pop() || "/"
-                        Layout.maximumWidth: 280
-                        Material.roundedScale: theme.radius
-                        onClicked: { win.page = 1; settings.focusFolder() }
-                        ToolTip.visible: hovered
-                        ToolTip.text: backend.projectPath
-                        ToolTip.delay: 600
-                    }
+                    Layout.preferredHeight: 32
                     Item { Layout.fillWidth: true }
-                    Switch {
-                        text: qsTr("Can edit files")
-                        checked: backend.canEdit
-                        enabled: !backend.busy
-                        onToggled: backend.canEdit = checked
-                        ToolTip.visible: hovered
-                        ToolTip.text: qsTr("Let the agent change files in the workspace")
-                        ToolTip.delay: 600
-                    }
                     Button {
-                        text: qsTr("Clear")
+                        id: gearButton
+                        objectName: "gearButton"
                         flat: true
-                        enabled: !backend.busy && transcript.count > 0
+                        implicitWidth: 36
+                        implicitHeight: 32
                         Material.roundedScale: theme.radius
-                        onClicked: backend.clearConversation()
-                        ToolTip.visible: hovered
-                        ToolTip.text: qsTr("Clear conversation")
-                        ToolTip.delay: 600
-                    }
-                    Button {
-                        text: qsTr("Settings")
-                        flat: true
-                        Material.roundedScale: theme.radius
+                        Accessible.name: qsTr("Settings")
                         onClicked: win.page = 1
+                        ToolTip.visible: hovered
+                        ToolTip.text: qsTr("Settings (Ctrl+,)")
+                        ToolTip.delay: 600
+                        contentItem: PixelIcon {
+                            anchors.centerIn: parent
+                            pixel: 2
+                            color: gearButton.hovered || gearButton.visualFocus ? theme.foreground : win.secondary
+                            rows: ["....###....",
+                                   ".##.###.##.",
+                                   ".#########.",
+                                   "..###.###..",
+                                   "####...####",
+                                   "###.....###",
+                                   "####...####",
+                                   "..###.###..",
+                                   ".#########.",
+                                   ".##.###.##.",
+                                   "....###...."]
+                        }
                     }
                 }
 
@@ -383,70 +376,110 @@ ApplicationWindow {
                     }
                 }
 
-                // The composer grows with what is typed, up to about six lines.
+                // The composer: what to build on top, and under it what the agent
+                // may do, which model it is, and the send button.
                 Rectangle {
                     Layout.alignment: Qt.AlignHCenter
                     Layout.fillWidth: true
                     Layout.maximumWidth: win.columnWidth
-                    Layout.preferredHeight: Math.max(52, Math.min(messageField.implicitHeight, theme.textSize * 9) + 16)
+                    Layout.preferredHeight: composerColumn.implicitHeight + 20
                     radius: theme.radius
                     color: win.surface
                     border.color: messageField.activeFocus ? theme.accent : win.line
 
-                    ScrollView {
-                        anchors.left: parent.left
-                        anchors.right: sendButton.left
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.margins: 8
-                        height: Math.min(messageField.implicitHeight, theme.textSize * 9)
-                        clip: true
+                    ColumnLayout {
+                        id: composerColumn
+                        anchors.fill: parent
+                        anchors.margins: 10
+                        spacing: 6
 
-                        TextArea {
-                            id: messageField
-                            objectName: "messageField"
-                            // No placeholderText: Material's floats it above typed
-                            // text. The hint below is ours and hides when typing.
-                            wrapMode: TextEdit.Wrap
-                            enabled: backend.agentAvailable
-                            selectByMouse: true
-                            color: theme.foreground
-                            background: Item {}
-                            padding: 4
-                            font.pixelSize: win.chatSize
-                            Accessible.name: qsTr("Describe what you want to build…")
-                            Component.onCompleted: forceActiveFocus()
-                            Label {
-                                visible: messageField.text.length === 0 && messageField.preeditText.length === 0
-                                x: messageField.leftPadding
-                                y: messageField.topPadding
-                                width: messageField.width - messageField.leftPadding - messageField.rightPadding
-                                text: backend.agentAvailable ? qsTr("Describe what you want to build…") : backend.status
-                                color: win.secondary
+                        ScrollView {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: Math.max(30, Math.min(messageField.implicitHeight, theme.textSize * 9))
+                            clip: true
+
+                            TextArea {
+                                id: messageField
+                                objectName: "messageField"
+                                // No placeholderText: Material's floats it above typed
+                                // text. The hint below is ours and hides when typing.
+                                wrapMode: TextEdit.Wrap
+                                enabled: backend.agentAvailable
+                                selectByMouse: true
+                                color: theme.foreground
+                                background: Item {}
+                                padding: 4
                                 font.pixelSize: win.chatSize
-                                elide: Text.ElideRight
-                            }
-                            // Enter sends; Shift+Enter starts a new line.
-                            Keys.onReturnPressed: event => {
-                                if (event.modifiers & Qt.ShiftModifier) {
-                                    event.accepted = false
-                                } else {
-                                    win.send()
-                                    event.accepted = true
+                                Accessible.name: qsTr("Describe what you want to build…")
+                                Component.onCompleted: forceActiveFocus()
+                                Label {
+                                    visible: messageField.text.length === 0 && messageField.preeditText.length === 0
+                                    x: messageField.leftPadding
+                                    y: messageField.topPadding
+                                    width: messageField.width - messageField.leftPadding - messageField.rightPadding
+                                    text: backend.agentAvailable ? qsTr("Describe what you want to build…") : backend.status
+                                    color: win.secondary
+                                    font.pixelSize: win.chatSize
+                                    elide: Text.ElideRight
+                                }
+                                // Enter sends; Shift+Enter starts a new line.
+                                Keys.onReturnPressed: event => {
+                                    if (event.modifiers & Qt.ShiftModifier) {
+                                        event.accepted = false
+                                    } else {
+                                        win.send()
+                                        event.accepted = true
+                                    }
                                 }
                             }
                         }
-                    }
 
-                    AccentButton {
-                        id: sendButton
-                        objectName: "sendButton"
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        anchors.margins: 10
-                        idle: win.line
-                        enabled: backend.busy || (backend.agentAvailable && messageField.text.trim() !== "")
-                        text: backend.busy ? qsTr("Stop") : qsTr("Send")
-                        onClicked: backend.busy ? backend.stop() : win.send()
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+
+                            Chip {
+                                id: editChip
+                                objectName: "editChip"
+                                text: qsTr("Can edit files")
+                                dot: true
+                                active: backend.canEdit
+                                enabled: !backend.busy
+                                line: win.line
+                                onClicked: backend.canEdit = !backend.canEdit
+                                ToolTip.visible: hovered
+                                ToolTip.text: qsTr("Let the agent change files in the workspace (Ctrl+E)")
+                                ToolTip.delay: 600
+                            }
+                            ModelPicker {
+                                id: modelPicker
+                                surface: win.surface
+                                line: win.line
+                                secondary: win.secondary
+                                tertiary: win.tertiary
+                            }
+                            Item { Layout.fillWidth: true }
+                            Button {
+                                visible: transcript.count > 0
+                                flat: true
+                                implicitHeight: 28
+                                text: qsTr("Clear")
+                                enabled: !backend.busy
+                                Material.roundedScale: theme.radius
+                                onClicked: backend.clearConversation()
+                                ToolTip.visible: hovered
+                                ToolTip.text: qsTr("Clear conversation (Ctrl+N)")
+                                ToolTip.delay: 600
+                            }
+                            AccentButton {
+                                id: sendButton
+                                objectName: "sendButton"
+                                idle: win.line
+                                enabled: backend.busy || (backend.agentAvailable && messageField.text.trim() !== "")
+                                text: backend.busy ? qsTr("Stop") : qsTr("Send")
+                                onClicked: backend.busy ? backend.stop() : win.send()
+                            }
+                        }
                     }
                 }
 
@@ -477,6 +510,17 @@ ApplicationWindow {
                         color: win.secondary
                         font.pixelSize: win.small
                         elide: Text.ElideRight
+                    }
+                    // Where the agent works; a click changes it in the settings.
+                    Label {
+                        objectName: "workspaceLabel"
+                        Layout.maximumWidth: 260
+                        text: backend.projectPath.replace(/^\/home\/[^/]+/, "~")
+                        color: workspaceHover.hovered ? theme.foreground : win.tertiary
+                        font.pixelSize: win.small
+                        elide: Text.ElideMiddle
+                        HoverHandler { id: workspaceHover; cursorShape: Qt.PointingHandCursor }
+                        TapHandler { onTapped: { win.page = 1; settings.focusFolder() } }
                     }
                     Label {
                         text: qsTr("F1 for shortcuts")
@@ -521,6 +565,7 @@ ApplicationWindow {
             Label { text: qsTr("Ctrl+,  Settings"); font.weight: Font.Normal }
             Label { text: qsTr("Ctrl+L  Change the workspace"); font.weight: Font.Normal }
             Label { text: qsTr("Ctrl+E  Allow or block file edits"); font.weight: Font.Normal }
+            Label { text: qsTr("Ctrl+M  Choose the model"); font.weight: Font.Normal }
             Label { text: qsTr("Ctrl+N  Clear conversation"); font.weight: Font.Normal }
             Label { text: qsTr("F1 or Ctrl+?  Show this help"); font.weight: Font.Normal }
             Label { text: qsTr("Ctrl+Q  Quit"); font.weight: Font.Normal }

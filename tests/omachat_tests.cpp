@@ -10,6 +10,7 @@
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QRegularExpression>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QUuid>
@@ -175,6 +176,8 @@ private slots:
         // The remembered workspace goes to a test location, never the user's.
         QStandardPaths::setTestModeEnabled(true);
     }
+    // Each test starts without a remembered workspace, model or effort.
+    void init() { QSettings().clear(); }
 
     void backendStartsWithProjectAndNoConversation() {
         Backend backend;
@@ -240,6 +243,21 @@ private slots:
             QVERIFY(!plan.contains("--allowedTools"));
             QVERIFY(plan.contains("--append-system-prompt"));
             QVERIFY(plan.contains("Omachat briefing"));
+            args.close();
+
+            // The model and effort chosen go to the agent, and are remembered.
+            QVERIFY(backend.models().size() >= 5);
+            QCOMPARE(backend.modelName(), QString("Default model"));
+            backend.setModel("sonnet");
+            backend.setEffort("high");
+            backend.setModel("nonsense");
+            QCOMPARE(backend.model(), QString("sonnet"));
+            backend.sendMessage("Again");
+            QTRY_VERIFY_WITH_TIMEOUT(!backend.busy(), 3000);
+            QVERIFY(args.open(QIODevice::ReadOnly));
+            const QByteArray chosen = args.readAll();
+            QVERIFY(chosen.contains("--model sonnet"));
+            QVERIFY(chosen.contains("--effort high"));
             args.close();
 
             backend.setCanEdit(true);
@@ -405,6 +423,37 @@ private slots:
             backend.clearConversation();
             QVERIFY(backend.artifact().isEmpty());
         }
+        qputenv("PATH", oldPath);
+    }
+
+    void codexModelsComeFromItsCache() {
+        QTemporaryDir dir, home;
+        QVERIFY(write(dir.filePath("omarchy-default-agent"), "#!/bin/sh\nprintf 'codex\\n'\n"));
+        QVERIFY(QFile::setPermissions(dir.filePath("omarchy-default-agent"),
+                                      QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        QVERIFY(write(home.filePath("config.toml"), "model = \"gpt-x\"\n[features]\nhooks = true\n"));
+        QVERIFY(write(home.filePath("models_cache.json"),
+                      "{\"models\":[{\"slug\":\"gpt-x\",\"display_name\":\"GPT-X\",\"description\":\"Fast\",\"visibility\":\"list\","
+                      "\"supported_reasoning_levels\":[{\"effort\":\"low\"},{\"effort\":\"high\"}]},"
+                      "{\"slug\":\"hidden\",\"display_name\":\"Hidden\",\"visibility\":\"hide\"}]}"));
+        const QByteArray oldPath = qgetenv("PATH");
+        qputenv("PATH", dir.path().toLocal8Bit() + ":" + oldPath);
+        qputenv("CODEX_HOME", home.path().toLocal8Bit());
+        {
+            Backend backend;
+            QTRY_VERIFY_WITH_TIMEOUT(backend.agentAvailable(), 3000);
+            // The agent's own choice, then what the cache lists, without what it hides.
+            QCOMPARE(backend.models().size(), 2);
+            QVERIFY(backend.models().first().toMap().value("description").toString().contains("gpt-x"));
+            QCOMPARE(backend.models().last().toMap().value("name").toString(), QString("GPT-X"));
+            backend.setModel("gpt-x");
+            QCOMPARE(backend.efforts(), (QStringList{"low", "high"}));
+            backend.setEffort("max"); // not one this model has
+            QVERIFY(backend.effort().isEmpty());
+            backend.setEffort("high");
+            QCOMPARE(backend.effort(), QString("high"));
+        }
+        qunsetenv("CODEX_HOME");
         qputenv("PATH", oldPath);
     }
 

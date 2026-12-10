@@ -15,6 +15,7 @@ Omachat is a small Omarchy-native chat window for the coding agent already conne
 - Runs `codex exec --json` in the selected project directory.
 - Keeps the conversation visible and streams Codex events into the chat.
 - Works with Codex and Claude Code. It starts read-only; "Can edit files" lets the agent change the workspace.
+- The composer's bar holds the choices that matter while writing: whether the agent may edit files, which model it uses and how hard it thinks (Claude's `fable`, `opus`, `sonnet`, `haiku`; for Codex what its own model list offers), remembered per agent. The only thing in the corner of the window is the settings gear.
 
 ## Build and test
 
@@ -34,6 +35,7 @@ The app follows the current Omarchy theme, language, window rounding and text si
 | `Ctrl+,` | Settings (workspace, permissions, agent) |
 | `Ctrl+L` | Change the workspace |
 | `Ctrl+E` | Allow or block file edits |
+| `Ctrl+M` | Choose the model and its effort |
 | `Ctrl+N` | Clear the conversation |
 | `F1` or `Ctrl+?` | Show shortcuts |
 | `Ctrl+Q` / `Ctrl+W` | Quit |

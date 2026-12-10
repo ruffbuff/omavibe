@@ -107,8 +107,10 @@ void Backend::agentProbeFinished(int exitCode, QProcess::ExitStatus exitStatus) 
     const bool changed = detected != m_agent || available != m_agentAvailable;
     m_agent = detected;
     m_agentAvailable = available;
-    if (changed)
+    if (changed) {
+        loadModels();
         emit agentChanged();
+    }
     if (!available)
         setStatus(tr("Choose an agent in the Omarchy Agents panel"));
     else if (!agentAvailable())
@@ -188,14 +190,24 @@ void Backend::sendMessage(const QString &message) {
         QStringList arguments{"-p", "--output-format", "stream-json", "--verbose", "--no-session-persistence",
                               "--append-system-prompt", briefing(), "--permission-mode",
                               m_canEdit ? "acceptEdits" : "plan"};
+        if (!m_model.isEmpty())
+            arguments << "--model" << m_model;
+        if (!m_effort.isEmpty())
+            arguments << "--effort" << m_effort;
         if (m_canEdit)
             arguments << "--allowedTools" << claudeAllowedTools();
         m_process.start("claude", arguments);
         m_process.write(promptFor(trimmed).toUtf8());
     } else {
-        m_process.start("codex", {"exec", "--json", "--ephemeral", "--sandbox",
-                                  m_canEdit ? "workspace-write" : "read-only", "--skip-git-repo-check",
-                                  "--cd", m_projectPath, promptFor(trimmed)});
+        QStringList arguments{"exec", "--json", "--ephemeral", "--sandbox",
+                              m_canEdit ? "workspace-write" : "read-only", "--skip-git-repo-check",
+                              "--cd", m_projectPath};
+        if (!m_model.isEmpty())
+            arguments << "-m" << m_model;
+        if (!m_effort.isEmpty())
+            arguments << "-c" << "model_reasoning_effort=\"" + m_effort + "\"";
+        arguments << promptFor(trimmed);
+        m_process.start("codex", arguments);
     }
     // codex also reads stdin to its end, claude takes its message from it:
     // either way a pipe left open would leave the agent waiting forever.
@@ -527,4 +539,107 @@ void Backend::launchArtifact() {
 void Backend::showArtifactFolder() {
     if (!m_artifact.isEmpty())
         QDesktopServices::openUrl(QUrl::fromLocalFile(m_artifact.value("dir").toString()));
+}
+
+// Claude takes aliases that always mean the newest model of a kind; Codex
+// lists what the signed-in account offers in its own cache.
+void Backend::loadModels() {
+    const QString configured = [&] {
+        const QString home = qEnvironmentVariable("CODEX_HOME", QDir::homePath() + "/.codex");
+        QFile config(home + "/config.toml");
+        if (m_agent != "codex" || !config.open(QIODevice::ReadOnly))
+            return QString();
+        while (!config.atEnd()) {
+            const QString line = QString::fromUtf8(config.readLine()).trimmed();
+            if (line.startsWith('[')) // models are set before the first table
+                break;
+            if (line.startsWith("model ") || line.startsWith("model="))
+                return line.section('=', 1).trimmed().remove('"');
+        }
+        return QString();
+    }();
+
+    m_models.clear();
+    m_models.append(QVariantMap{{"id", ""}, {"name", tr("Default")},
+                                {"description", configured.isEmpty() ? tr("What the agent is set to use")
+                                                                     : tr("Set in the agent: %1").arg(configured)}});
+    const QStringList standard{"low", "medium", "high", "xhigh", "max"};
+    if (m_agent == "claude") {
+        const QStringList names{"Fable", "Opus", "Sonnet", "Haiku"};
+        for (const QString &name : names)
+            m_models.append(QVariantMap{{"id", name.toLower()}, {"name", name}, {"description", QString()},
+                                        {"efforts", standard}});
+    } else if (m_agent == "codex") {
+        QFile cache(qEnvironmentVariable("CODEX_HOME", QDir::homePath() + "/.codex") + "/models_cache.json");
+        if (cache.open(QIODevice::ReadOnly)) {
+            const QJsonValue root = QJsonDocument::fromJson(cache.readAll()).object().value("models");
+            for (const QJsonValue &entry : root.toArray()) {
+                const QJsonObject model = entry.toObject();
+                if (model.value("visibility").toString() != "list" || model.value("slug").toString().isEmpty())
+                    continue;
+                QStringList levels;
+                for (const QJsonValue &level : model.value("supported_reasoning_levels").toArray())
+                    levels << level.toObject().value("effort").toString();
+                m_models.append(QVariantMap{{"id", model.value("slug").toString()},
+                                            {"name", model.value("display_name").toString(model.value("slug").toString())},
+                                            {"description", model.value("description").toString()},
+                                            {"efforts", levels.isEmpty() ? standard : levels}});
+            }
+        }
+    }
+
+    // What was chosen last time for this agent, if it is still on offer.
+    QSettings settings;
+    const QString saved = settings.value("model/" + m_agent).toString();
+    m_model.clear();
+    for (const QVariant &entry : m_models)
+        if (entry.toMap().value("id").toString() == saved)
+            m_model = saved;
+    m_effort = settings.value("effort/" + m_agent).toString();
+    if (!efforts().contains(m_effort))
+        m_effort.clear();
+    emit modelsChanged();
+    emit modelChanged();
+}
+
+QString Backend::modelName() const {
+    for (const QVariant &entry : m_models)
+        if (entry.toMap().value("id").toString() == m_model)
+            return m_model.isEmpty() ? tr("Default model") : entry.toMap().value("name").toString();
+    return tr("Default model");
+}
+
+// The reasoning levels the chosen model supports; the default model offers
+// the standard set, which the agent clamps to what its own default can do.
+QStringList Backend::efforts() const {
+    for (const QVariant &entry : m_models)
+        if (entry.toMap().value("id").toString() == m_model && entry.toMap().contains("efforts"))
+            return entry.toMap().value("efforts").toStringList();
+    return {"low", "medium", "high", "xhigh", "max"};
+}
+
+void Backend::setModel(const QString &id) {
+    if (id == m_model)
+        return;
+    bool known = id.isEmpty();
+    for (const QVariant &entry : m_models)
+        known = known || entry.toMap().value("id").toString() == id;
+    if (!known)
+        return;
+    m_model = id;
+    QSettings().setValue("model/" + m_agent, id);
+    // An effort this model doesn't have would be refused by the agent.
+    if (!efforts().contains(m_effort)) {
+        m_effort.clear();
+        QSettings().setValue("effort/" + m_agent, QString());
+    }
+    emit modelChanged();
+}
+
+void Backend::setEffort(const QString &effort) {
+    if (effort == m_effort || (!effort.isEmpty() && !efforts().contains(effort)))
+        return;
+    m_effort = effort;
+    QSettings().setValue("effort/" + m_agent, effort);
+    emit modelChanged();
 }

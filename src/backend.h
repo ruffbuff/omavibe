@@ -23,6 +23,13 @@ class Backend : public QObject {
     // The last thing the agent built, and how to start it: {kind, title, dir, label}.
     // Empty when it has built nothing.
     Q_PROPERTY(QVariantMap artifact READ artifact NOTIFY artifactChanged)
+    // The models this agent offers, {id, name, description}, the agent's own
+    // choice first; the one in use, its name for the window, and its effort.
+    Q_PROPERTY(QVariantList models READ models NOTIFY modelsChanged)
+    Q_PROPERTY(QString model READ model WRITE setModel NOTIFY modelChanged)
+    Q_PROPERTY(QString modelName READ modelName NOTIFY modelChanged)
+    Q_PROPERTY(QStringList efforts READ efforts NOTIFY modelChanged)
+    Q_PROPERTY(QString effort READ effort WRITE setEffort NOTIFY modelChanged)
 
 public:
     explicit Backend(QObject *parent = nullptr);
@@ -37,9 +44,16 @@ public:
     bool agentAvailable() const { return (m_agent == "codex" || m_agent == "claude") && m_agentAvailable; }
     bool canEdit() const { return m_canEdit; }
     QVariantMap artifact() const { return m_artifact; }
+    QVariantList models() const { return m_models; }
+    QString model() const { return m_model; }
+    QString modelName() const;
+    QStringList efforts() const;
+    QString effort() const { return m_effort; }
 
     void setProjectPath(const QString &path);
     void setCanEdit(bool canEdit);
+    void setModel(const QString &id);
+    void setEffort(const QString &effort);
 
     // What the agent is told before the first message: Omarchy's way of
     // building apps, so it starts work instead of looking for documentation.
@@ -62,6 +76,8 @@ signals:
     void activityChanged();
     void canEditChanged();
     void artifactChanged();
+    void modelsChanged();
+    void modelChanged();
 
 private slots:
     void readOutput();
@@ -74,6 +90,7 @@ private:
     void setStatus(const QString &status);
     void setActivity(const QString &activity);
     void noteTouched(const QString &path);
+    void loadModels();
     void detectArtifact();
     void openArtifact();
     void addStep(const QString &text);
@@ -95,6 +112,9 @@ private:
     FolderPicker m_picker;
     QStringList m_touched;
     QVariantMap m_artifact;
+    QVariantList m_models;
+    QString m_model;
+    QString m_effort;
     QString m_agent;
     QString m_projectPath;
     QString m_status;
