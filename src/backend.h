@@ -94,6 +94,8 @@ public:
     // What the agent is told before the first message: Omarchy's way of
     // building apps, so it starts work instead of looking for documentation.
     QString briefing() const;
+    // True when Omarchy's app guide is not the one the briefing was written from.
+    bool skillChanged() const;
 
     Q_INVOKABLE void sendMessage(const QString &message);
     Q_INVOKABLE void stop();

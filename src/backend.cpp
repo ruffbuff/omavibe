@@ -1,6 +1,7 @@
 #include "backend.h"
 
 #include <QDir>
+#include <QCryptographicHash>
 #include <QHash>
 #include <QDateTime>
 #include <QFileInfo>
@@ -176,6 +177,18 @@ QString Backend::skillsDirectory() const {
     return QDir::homePath() + "/.agents/skills";
 }
 
+// The briefing repeats the core of Omarchy's app guide so the agent need not
+// read it. This is the guide it was last checked against; when Omarchy updates
+// the guide the briefing may be behind, and the agent is told to read it.
+static const char reviewedSkillHash[] = "6008508d4b4aa0c07ac42a8961819c838af50192a7a81d2d5c1ff7061f84d8fc";
+
+bool Backend::skillChanged() const {
+    QFile file(skillsDirectory() + "/omarchy-make-app/SKILL.md");
+    if (!file.open(QIODevice::ReadOnly))
+        return false; // no guide to disagree with
+    return QCryptographicHash::hash(file.readAll(), QCryptographicHash::Sha256).toHex() != reviewedSkillHash;
+}
+
 QString Backend::briefing() const {
     QFile file(":/knowledge/omarchy.md");
     QString text = file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
@@ -191,13 +204,17 @@ QString Backend::briefing() const {
     static const QHash<QString, QString> names{{"app", "a native desktop app"}, {"webapp", "a web app"},
                                                {"game", "a browser game"}, {"theme", "a theme"},
                                                {"plugin", "a shell plugin"}};
+    if (skillChanged() && (m_kind.isEmpty() || m_kind == "app"))
+        text.replace("## How to work", "## The guide changed\n\nOmarchy's app guide is newer than this briefing. Before building an app, read the "
+                                       "\"Omarchy conventions\" and \"Loop\" sections of " + skillsDirectory()
+                                       + "/omarchy-make-app/SKILL.md; where they differ from section A, follow the guide.\n\n## How to work");
     if (!sections.contains(m_kind))
         return text;
     const QStringList parts = text.split(QRegularExpression("(?m)^(?=## )"));
     QString result = parts.value(0).trimmed() + "\n\nThe person chose what to build: " + names.value(m_kind)
                      + ". Do not ask which kind it is; start on it.\n\n";
     for (const QString &part : parts)
-        if (part.startsWith(sections.value(m_kind)) || part.startsWith("## How to work"))
+        if (part.startsWith(sections.value(m_kind)) || part.startsWith("## How to work") || part.startsWith("## The guide changed"))
             result += part.trimmed() + "\n\n";
     return result.trimmed() + "\n";
 }

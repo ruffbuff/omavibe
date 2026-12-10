@@ -1215,6 +1215,32 @@ private slots:
         qputenv("PATH", oldPath);
     }
 
+    void briefingTellsTheAgentWhenTheGuideChanged() {
+        QTemporaryDir home;
+        QVERIFY(QDir(home.path()).mkpath(".agents/skills/omarchy-make-app"));
+        const QByteArray oldHome = qgetenv("HOME");
+        qputenv("HOME", home.path().toLocal8Bit());
+        {
+            // A guide this briefing was not written from.
+            QVERIFY(write(home.filePath(".agents/skills/omarchy-make-app/SKILL.md"), "A newer guide\n"));
+            Backend backend;
+            QVERIFY(backend.skillChanged());
+            QVERIFY(backend.briefing().contains("The guide changed"));
+            backend.setKind("app");
+            QVERIFY(backend.briefing().contains("Omarchy conventions"));
+            backend.setKind("game");
+            QVERIFY(!backend.briefing().contains("The guide changed"));
+        }
+        // No guide installed: nothing to disagree with.
+        QVERIFY(QFile::remove(home.filePath(".agents/skills/omarchy-make-app/SKILL.md")));
+        {
+            Backend backend;
+            QVERIFY(!backend.skillChanged());
+            QVERIFY(!backend.briefing().contains("The guide changed"));
+        }
+        qputenv("HOME", oldHome);
+    }
+
 private:
     QTemporaryDir m_data;
 };
