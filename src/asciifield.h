@@ -13,7 +13,7 @@
 // drawn into one image a few times a second, and only while `running`.
 class AsciiField : public QQuickItem {
     Q_OBJECT
-    // "moon" or "vortex"; anything else draws nothing.
+    // "moon", "vortex", "rain" or "waves"; anything else draws nothing.
     Q_PROPERTY(QString scene READ scene WRITE setScene NOTIFY sceneChanged)
     Q_PROPERTY(bool running READ running WRITE setRunning NOTIFY runningChanged)
     Q_PROPERTY(QColor background READ background WRITE setBackground NOTIFY colorsChanged)

@@ -51,7 +51,8 @@ char ramp(double level) {
 }
 
 AsciiField::Cell moon(double x, double y, double aspect, double t) {
-    const double cx = aspect / 2, cy = 0.36, radius = 0.16;
+    // Up in the sky, clear of the heading that sits in the middle of the start screen.
+    const double cx = aspect / 2, cy = 0.24, radius = 0.13;
     const double dx = x - cx, dy = y - cy;
     const double d = std::hypot(dx, dy);
     const double horizon = 0.7 + 0.015 * std::sin(x * 5 + 1);
@@ -82,6 +83,21 @@ AsciiField::Cell moon(double x, double y, double aspect, double t) {
     level += 0.5 * std::exp(-(d - radius) * 8) * (1 - smooth(0.0, 0.5, d - radius));
     const double cloud = smooth(0.52, 0.8, fbm(x * 3 + t * 0.035, y * 7 + 2));
     level += cloud * 0.28 * (1 - y * 0.6);
+    // Now and then a shooting star crosses, with a short tail.
+    {
+        const double period = 11, life = 1.1;
+        const double phase = std::fmod(t, period);
+        if (phase < life) {
+            const double k = phase / life;
+            const int round = int(t / period);
+            const double startX = aspect * (0.15 + 0.6 * hash(round, 3)), startY = 0.05 + 0.15 * hash(round, 5);
+            const double headX = startX + k * 0.5, headY = startY + k * 0.25;
+            const double along = (x - headX) * 0.894 + (y - headY) * 0.447;     // along the path
+            const double across = -(x - headX) * 0.447 + (y - headY) * 0.894;   // away from it
+            if (along <= 0.01 && along > -0.14 && std::fabs(across) < 0.007)
+                return {along > -0.015 ? '*' : '\\', float(0.9 + along * 5)};
+        }
+    }
     const double star = hash(int(x * 70), int(y * 70));
     if (level < 0.2 && star > 0.986) {
         const double twinkle = 0.5 + 0.5 * std::sin(t * 2.2 + star * 997);
@@ -108,6 +124,47 @@ AsciiField::Cell vortex(double x, double y, double aspect, double t) {
         return {lines[int(std::fmod(tangent / (M_PI / 4) + 0.5, 4.0))], float(level)};
     }
     return {ramp(level), float(level)};
+}
+
+// Columns of characters falling at their own speeds, each with a fading tail.
+AsciiField::Cell rain(double x, double y, double, double t) {
+    const int column = int(x * 90);
+    if (hash(column, 11) < 0.5)
+        return {};
+    const double speed = 0.12 + 0.3 * hash(column, 12);
+    const double length = 0.16 + 0.3 * hash(column, 13);
+    const double head = std::fmod(t * speed + hash(column, 14) * 3, 1.0 + length) - 0.0;
+    const double behind = head - y;
+    if (behind < 0 || behind > length)
+        return {};
+    static const char glyphs[] = "01{}[]<>/\\|=+*#$%&";
+    const int pick = int(hash(column, int(y * 55) + int(t * 4 * speed * 5)) * (sizeof glyphs - 1));
+    if (behind < 0.012)
+        return {'@', 1.0f};
+    return {glyphs[pick], float(0.9 * (1 - behind / length))};
+}
+
+// A sea in four layers of swell, the nearer ones larger and brighter.
+AsciiField::Cell waves(double x, double y, double, double t) {
+    for (int layer = 0; layer < 4; ++layer) {
+        const double depth = layer / 3.0;
+        const double crest = 0.4 + 0.15 * layer + (0.02 + 0.012 * layer) * std::sin(x * (4 + layer * 2.0) + t * (0.45 + layer * 0.2) + layer * 2)
+                           + 0.01 * std::sin(x * 15 - t * 0.8 + layer);
+        if (y < crest - 0.004)
+            return {};
+        // The crest line itself, drawn thick and bright.
+        if (y < crest + 0.016)
+            return {y < crest + 0.006 ? '~' : '-', float(0.55 + 0.4 * depth)};
+        // Below it, the body of the water, until the next crest takes over.
+        const double next = 0.4 + 0.15 * (layer + 1);
+        if (layer == 3 || y < next - 0.05) {
+            const double pattern = hash(int(x * 90 + t * (1 + layer)), int(y * 90) + layer * 7);
+            if (pattern > 0.72 - 0.15 * depth)
+                return {pattern > 0.92 ? '=' : ':', float(0.25 + 0.35 * depth)};
+            return {};
+        }
+    }
+    return {};
 }
 
 // The printable characters, as coverage masks at one cell size.
@@ -169,6 +226,10 @@ AsciiField::Cell AsciiField::sample(const QString &scene, double x, double y, do
         return moon(x, y, aspect, t);
     if (scene == "vortex")
         return vortex(x, y, aspect, t);
+    if (scene == "rain")
+        return rain(x, y, aspect, t);
+    if (scene == "waves")
+        return waves(x, y, aspect, t);
     return {};
 }
 

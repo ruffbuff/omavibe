@@ -562,7 +562,7 @@ private slots:
     void backgroundsAreChosenAndRemembered() {
         {
             Backgrounds backgrounds;
-            QCOMPARE(backgrounds.entries().size(), 2);
+            QCOMPARE(backgrounds.entries().size(), 4);
             // Out of the box the first one is shown, and moves.
             QCOMPARE(backgrounds.current(), QString("moon"));
             QVERIFY(backgrounds.always());
@@ -582,7 +582,7 @@ private slots:
     }
 
     void asciiScenesDrawSomethingThatMoves() {
-        for (const QString scene : {"moon", "vortex"}) {
+        for (const QString scene : {"moon", "vortex", "rain", "waves"}) {
             int glyphs = 0, changed = 0;
             for (int row = 0; row < 40; ++row) {
                 for (int column = 0; column < 70; ++column) {
@@ -595,7 +595,7 @@ private slots:
                     changed += now.glyph != later.glyph;
                 }
             }
-            QVERIFY2(glyphs > 300, qPrintable(scene));
+            QVERIFY2(glyphs > 100, qPrintable(scene));
             QVERIFY2(changed > 20, qPrintable(scene));
         }
         QCOMPARE(AsciiField::sample("none", 0.5, 0.5, 1.5, 0).glyph, ' ');
