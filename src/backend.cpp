@@ -1,6 +1,10 @@
 #include "backend.h"
 
 #include <QDir>
+#include <QDateTime>
+#include <QFileInfo>
+#include <QSaveFile>
+#include <QStandardPaths>
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -35,6 +39,12 @@ Backend::Backend(QObject *parent)
     const QString saved = QSettings().value("workspace").toString();
     const QString work = QDir::homePath() + "/Work";
     m_projectPath = QDir(saved).exists() && !saved.isEmpty() ? saved : QDir(work).exists() ? work : QDir::homePath();
+    // Streamed text reaches the window at most every 50 ms: it is shown as
+    // it comes, but not re-laid out for every few characters.
+    m_liveTimer.setSingleShot(true);
+    m_liveTimer.setInterval(50);
+    connect(&m_liveTimer, &QTimer::timeout, this, &Backend::liveTextChanged);
+    loadSessions();
     connect(&m_picker, &FolderPicker::picked, this, &Backend::setProjectPath);
     connect(&m_picker, &FolderPicker::failed, this,
             [this](const QString &) { setStatus(tr("The desktop's folder chooser is not available")); });
@@ -176,8 +186,12 @@ void Backend::sendMessage(const QString &message) {
     m_stderr.clear();
     m_answer.clear();
     m_touched.clear();
+    m_shots.clear();
+    m_live.clear();
+    m_streamedBlocks = 0;
     appendMessage("user", trimmed);
     m_conversation << "User: " + trimmed;
+    saveSession();
     setActivity(tr("Working…"));
     setStatus(tr("Thinking with %1…").arg(agentName()));
     m_runTime.start();
@@ -187,7 +201,8 @@ void Backend::sendMessage(const QString &message) {
     if (m_agent == "claude") {
         // The briefing is a system prompt, and the message goes in on stdin,
         // so neither shows up in the process list.
-        QStringList arguments{"-p", "--output-format", "stream-json", "--verbose", "--no-session-persistence",
+        QStringList arguments{"-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+                              "--no-session-persistence",
                               "--append-system-prompt", briefing(), "--permission-mode",
                               m_canEdit ? "acceptEdits" : "plan"};
         if (!m_model.isEmpty())
@@ -228,6 +243,8 @@ void Backend::clearConversation() {
     m_messages.clear();
     m_conversation.clear();
     m_artifact.clear();
+    m_sessionId.clear();
+    emit sessionsChanged();
     emit messagesChanged();
     emit artifactChanged();
     setStatus(agentAvailable() ? tr("Ready") : tr("Choose an agent in the Omarchy Agents panel"));
@@ -347,6 +364,8 @@ void Backend::parseCodexEvent(const QJsonObject &event) {
         }
         return;
     }
+    if (type == "item.completed" && itemType == "command_execution")
+        noteScreenshots(item.value("aggregated_output").toString());
     QString text;
     if (type == "item.completed" || type == "item.updated" || type == "item_completed")
         text = textFromAgentItem(item);
@@ -356,29 +375,92 @@ void Backend::parseCodexEvent(const QJsonObject &event) {
         showAssistantText(text);
 }
 
-// Claude Code's stream-json: "assistant" events carry text, thinking and
-// tool_use blocks, and a final "result" event says whether the run failed.
+// Claude Code's stream-json: "stream_event"s carry the answer as it is
+// written, "assistant" events carry each finished block (text, thinking,
+// tool_use), "user" events carry what the tools returned, and a final "result"
+// event says whether the run failed.
 void Backend::parseClaudeEvent(const QJsonObject &event) {
     const QString type = event.value("type").toString();
-    if (type == "assistant") {
+    if (type == "stream_event") {
+        const QJsonObject inner = event.value("event").toObject();
+        const QString innerType = inner.value("type").toString();
+        if (innerType == "content_block_start" && inner.value("content_block").toObject().value("type") == "text") {
+            ++m_streamedBlocks;
+            m_live.clear();
+        } else if (innerType == "content_block_delta") {
+            const QJsonObject delta = inner.value("delta").toObject();
+            if (delta.value("type") == "text_delta" && m_streamedBlocks > 0) {
+                m_live += delta.value("text").toString();
+                setActivity(tr("Writing the answer…"));
+                if (!m_liveTimer.isActive())
+                    m_liveTimer.start();
+            }
+        }
+    } else if (type == "assistant") {
         for (const QJsonValue &block : event.value("message").toObject().value("content").toArray()) {
             const QJsonObject object = block.toObject();
             const QString blockType = object.value("type").toString();
-            if (blockType == "text" && !object.value("text").toString().trimmed().isEmpty())
+            if (blockType == "text" && !object.value("text").toString().trimmed().isEmpty()) {
+                // What was streamed is now complete: it becomes the message.
+                if (m_streamedBlocks > 0)
+                    --m_streamedBlocks;
+                m_live.clear();
+                emit liveTextChanged();
                 showAssistantText(object.value("text").toString());
-            else if (blockType == "tool_use") {
+            } else if (blockType == "tool_use") {
                 const QString tool = object.value("name").toString();
+                const QJsonObject input = object.value("input").toObject();
                 if (tool == "Write" || tool == "Edit" || tool == "MultiEdit")
-                    noteTouched(object.value("input").toObject().value("file_path").toString());
-                addStep(describeClaudeTool(tool, object.value("input").toObject()));
+                    noteTouched(input.value("file_path").toString());
+                addStep(describeClaudeTool(tool, input));
+                if (tool == "Read")
+                    noteScreenshots(input.value("file_path").toString());
             } else if (blockType == "thinking")
                 setActivity(tr("Thinking…"));
+        }
+    } else if (type == "user") {
+        // What a tool printed: a screenshot it made is shown in the chat.
+        for (const QJsonValue &block : event.value("message").toObject().value("content").toArray()) {
+            const QJsonValue content = block.toObject().value("content");
+            if (content.isString())
+                noteScreenshots(content.toString());
+            else
+                for (const QJsonValue &part : content.toArray())
+                    noteScreenshots(part.toObject().value("text").toString());
         }
     } else if (type == "result" && event.value("is_error").toBool()) {
         appendMessage("error", event.value("result").toString(tr("%1 finished with an error (%2)")
                                                                  .arg(agentName()).arg(1)));
         m_answer = "error";
     }
+}
+
+// A screenshot from `omarchy agent look` is copied next to the history, so it
+// is still there when /tmp is cleaned and the conversation is opened again,
+// and appears in the chat where the agent looked at it.
+void Backend::noteScreenshots(const QString &text) {
+    static const QRegularExpression screenshot("/tmp/look-[A-Za-z0-9_-]+\\.png");
+    for (auto matches = screenshot.globalMatch(text); matches.hasNext();) {
+        const QString path = matches.next().captured();
+        if (m_shots.contains(path) || !QFile::exists(path))
+            continue;
+        m_shots.insert(path);
+        const QString folder = dataDirectory() + "/shots";
+        QDir().mkpath(folder);
+        const QString target = folder + "/" + QDateTime::currentDateTime().toString("yyyyMMdd-HHmmsszzz") + ".png";
+        if (QFile::copy(path, target))
+            appendMessage("image", target);
+    }
+}
+
+// What was streamed so far becomes a message: when the run is stopped or ends.
+void Backend::commitLive() {
+    if (m_live.trimmed().isEmpty())
+        return;
+    const QString text = m_live;
+    m_live.clear();
+    emit liveTextChanged();
+    showAssistantText(text);
 }
 
 // Text continues the answer when nothing was done in between, and starts a new
@@ -424,6 +506,13 @@ void Backend::processFinished(int exitCode, QProcess::ExitStatus exitStatus) {
         parseEventLine(m_stdoutBuffer);
         m_stdoutBuffer.clear();
     }
+    m_streamedBlocks = 0;
+    commitLive();
+    // However the run ended, the conversation as it now stands is kept.
+    struct Keep {
+        Backend *backend;
+        ~Keep() { backend->saveSession(); }
+    } keep{this};
     setActivity({});
     if (m_stopped) {
         m_stopped = false;
@@ -642,4 +731,108 @@ void Backend::setEffort(const QString &effort) {
     m_effort = effort;
     QSettings().setValue("effort/" + m_agent, effort);
     emit modelChanged();
+}
+
+// Where the app keeps what it makes: the conversations and their screenshots.
+QString Backend::dataDirectory() const {
+    if (const QString env = qEnvironmentVariable("OMACHAT_DATA"); !env.isEmpty())
+        return env;
+    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+}
+
+// Each conversation is one JSON file, written whole and atomically, and a new
+// one is started by the first message after "clear". Only what the agent
+// needs to carry on (the messages and the text it was given) is kept.
+void Backend::saveSession() {
+    bool hasUser = false;
+    for (const QVariant &message : std::as_const(m_messages))
+        hasUser = hasUser || message.toMap().value("role") == "user";
+    if (!hasUser)
+        return;
+    if (m_sessionId.isEmpty())
+        m_sessionId = QDateTime::currentDateTime().toString("yyyyMMdd-HHmmsszzz");
+    QString title;
+    for (const QVariant &message : std::as_const(m_messages))
+        if (message.toMap().value("role") == "user") {
+            title = message.toMap().value("text").toString().simplified();
+            break;
+        }
+    if (title.size() > 70)
+        title = title.left(69) + QChar(0x2026);
+
+    QJsonObject object;
+    object["id"] = m_sessionId;
+    object["title"] = title;
+    object["updated"] = QDateTime::currentDateTime().toString(Qt::ISODate);
+    object["workspace"] = m_projectPath;
+    object["agent"] = m_agent;
+    object["messages"] = QJsonArray::fromVariantList(m_messages);
+    object["conversation"] = QJsonArray::fromStringList(m_conversation);
+    object["artifact"] = QJsonObject::fromVariantMap(m_artifact);
+
+    const QString folder = dataDirectory() + "/history";
+    QDir().mkpath(folder);
+    QSaveFile file(folder + "/" + m_sessionId + ".json");
+    file.setDirectWriteFallback(false);
+    if (file.open(QIODevice::WriteOnly)) {
+        file.write(QJsonDocument(object).toJson(QJsonDocument::Compact));
+        file.commit();
+    }
+    loadSessions();
+}
+
+void Backend::loadSessions() {
+    QVariantList sessions;
+    const QFileInfoList files = QDir(dataDirectory() + "/history").entryInfoList({"*.json"}, QDir::Files, QDir::Name | QDir::Reversed);
+    for (const QFileInfo &info : files) {
+        QFile file(info.absoluteFilePath());
+        if (!file.open(QIODevice::ReadOnly))
+            continue;
+        const QJsonObject object = QJsonDocument::fromJson(file.readAll()).object();
+        if (object.value("id").toString().isEmpty())
+            continue;
+        sessions.append(QVariantMap{{"id", object.value("id").toString()},
+                                    {"title", object.value("title").toString()},
+                                    {"updated", object.value("updated").toString()},
+                                    {"workspace", object.value("workspace").toString()}});
+        if (sessions.size() >= 100)
+            break;
+    }
+    m_sessions = sessions;
+    emit sessionsChanged();
+}
+
+void Backend::openSession(const QString &id) {
+    if (busy() || id.isEmpty() || id.contains('/'))
+        return;
+    QFile file(dataDirectory() + "/history/" + id + ".json");
+    if (!file.open(QIODevice::ReadOnly))
+        return;
+    const QJsonObject object = QJsonDocument::fromJson(file.readAll()).object();
+    if (object.isEmpty())
+        return;
+    m_sessionId = id;
+    m_messages = object.value("messages").toArray().toVariantList();
+    m_conversation.clear();
+    for (const QJsonValue &line : object.value("conversation").toArray())
+        m_conversation << line.toString();
+    m_artifact = object.value("artifact").toObject().toVariantMap();
+    m_live.clear();
+    const QString workspace = object.value("workspace").toString();
+    if (!workspace.isEmpty() && QDir(workspace).exists())
+        setProjectPath(workspace);
+    emit messagesChanged();
+    emit artifactChanged();
+    emit liveTextChanged();
+    emit sessionsChanged();
+    setStatus(agentAvailable() ? tr("Ready") : tr("Choose an agent in the Omarchy Agents panel"));
+}
+
+void Backend::deleteSession(const QString &id) {
+    if (id.isEmpty() || id.contains('/'))
+        return;
+    QFile::remove(dataDirectory() + "/history/" + id + ".json");
+    if (id == m_sessionId)
+        m_sessionId.clear();
+    loadSessions();
 }

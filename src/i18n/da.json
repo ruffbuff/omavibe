@@ -91,5 +91,7 @@
   "None": "Ingen",
   "Vortex": "Hvirvel",
   "An animated ASCII picture behind the chat. With Keep moving off, it moves only while the agent works.": "Et animeret ASCII-billede bag chatten. Med Bliv ved med at bevæge sig slået fra bevæger det sig kun, mens agenten arbejder.",
-  "Keep moving": "Bliv ved med at bevæge sig"
+  "Keep moving": "Bliv ved med at bevæge sig",
+  "Recent": "Seneste",
+  "Delete this conversation": "Slet denne samtale"
 }

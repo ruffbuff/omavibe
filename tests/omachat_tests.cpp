@@ -179,7 +179,12 @@ private slots:
         QStandardPaths::setTestModeEnabled(true);
     }
     // Each test starts without a remembered workspace, model or effort.
-    void init() { QSettings().clear(); }
+    // Conversations and screenshots go to a folder of the test's own.
+    void init() {
+        QSettings().clear();
+        qputenv("OMACHAT_DATA", m_data.path().toLocal8Bit());
+        QDir(m_data.path()).removeRecursively();
+    }
 
     void backendStartsWithProjectAndNoConversation() {
         Backend backend;
@@ -303,6 +308,100 @@ private slots:
             QCOMPARE(last.value("role").toString(), QString("assistant"));
             QVERIFY2(last.value("text").toString().contains("pong", Qt::CaseInsensitive),
                      qPrintable(last.value("text").toString()));
+        }
+        qputenv("PATH", oldPath);
+    }
+
+    void claudeStreamsItsAnswerAndShowsItsScreenshots() {
+        QTemporaryDir dir;
+        QVERIFY(write(dir.filePath("shot.png"), "png"));
+        // The screenshot has to be where `omarchy agent look` puts it.
+        const QString shot = "/tmp/look-omachattest.png";
+        QVERIFY(write(shot, "png"));
+        QVERIFY(write(dir.filePath("omarchy-default-agent"), "#!/bin/sh\nprintf 'claude\\n'\n"));
+        QVERIFY(write(dir.filePath("claude"),
+                      "#!/bin/sh\n"
+                      "echo '{\"type\":\"stream_event\",\"event\":{\"type\":\"content_block_start\",\"content_block\":{\"type\":\"text\"}}}'\n"
+                      "echo '{\"type\":\"stream_event\",\"event\":{\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"Hel\"}}}'\n"
+                      "echo '{\"type\":\"stream_event\",\"event\":{\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"lo\"}}}'\n"
+                      "sleep 0.4\n"
+                      "echo '{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"Hello\"}]}}'\n"
+                      "echo '{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"tool_use\",\"name\":\"Read\",\"input\":{\"file_path\":\"" + shot.toUtf8() + "\"}}]}}'\n"));
+        for (const char *name : {"omarchy-default-agent", "claude"})
+            QVERIFY(QFile::setPermissions(dir.filePath(name), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        const QByteArray oldPath = qgetenv("PATH");
+        qputenv("PATH", dir.path().toLocal8Bit() + ":" + oldPath);
+        {
+            Backend backend;
+            QTRY_VERIFY_WITH_TIMEOUT(backend.agentAvailable(), 3000);
+            backend.setProjectPath(dir.path());
+            backend.sendMessage("Hi");
+            // The text is there while the run is still going.
+            QTRY_COMPARE_WITH_TIMEOUT(backend.liveText(), QString("Hello"), 3000);
+            QVERIFY(backend.busy());
+            QTRY_VERIFY_WITH_TIMEOUT(!backend.busy(), 3000);
+            QVERIFY(backend.liveText().isEmpty());
+            // The streamed text became one message, not two.
+            int answers = 0, images = 0;
+            QString image;
+            for (const QVariant &message : backend.messages()) {
+                answers += message.toMap().value("role") == "assistant";
+                if (message.toMap().value("role") == "image") {
+                    ++images;
+                    image = message.toMap().value("text").toString();
+                }
+            }
+            QCOMPARE(answers, 1);
+            QCOMPARE(images, 1);
+            QVERIFY(QFile::exists(image));
+            QVERIFY(image.startsWith(m_data.path()));
+        }
+        QFile::remove(shot);
+        qputenv("PATH", oldPath);
+    }
+
+    void conversationsAreKeptOpenedAndDeleted() {
+        QTemporaryDir dir;
+        QVERIFY(write(dir.filePath("omarchy-default-agent"), "#!/bin/sh\nprintf 'codex\\n'\n"));
+        QVERIFY(write(dir.filePath("codex"),
+                      "#!/bin/sh\n"
+                      "echo '{\"type\":\"item.completed\",\"item\":{\"type\":\"agent_message\",\"text\":\"Done\"}}'\n"));
+        for (const char *name : {"omarchy-default-agent", "codex"})
+            QVERIFY(QFile::setPermissions(dir.filePath(name), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        const QByteArray oldPath = qgetenv("PATH");
+        qputenv("PATH", dir.path().toLocal8Bit() + ":" + oldPath);
+        QString id;
+        {
+            Backend backend;
+            QVERIFY(backend.sessions().isEmpty());
+            QTRY_VERIFY_WITH_TIMEOUT(backend.agentAvailable(), 3000);
+            backend.setProjectPath(dir.path());
+            backend.sendMessage("Make me a timer");
+            QTRY_VERIFY_WITH_TIMEOUT(!backend.busy(), 3000);
+            QCOMPARE(backend.sessions().size(), 1);
+            id = backend.sessionId();
+            QCOMPARE(backend.sessions().first().toMap().value("title").toString(), QString("Make me a timer"));
+            // Clearing starts a new conversation; the old one stays.
+            backend.clearConversation();
+            QVERIFY(backend.messages().isEmpty());
+            QCOMPARE(backend.sessions().size(), 1);
+        }
+        {
+            // A new run of the app finds it, and opening it brings the chat back.
+            Backend backend;
+            QCOMPARE(backend.sessions().size(), 1);
+            backend.openSession(id);
+            QCOMPARE(backend.messages().size(), 2);
+            QCOMPARE(backend.messages().first().toMap().value("text").toString(), QString("Make me a timer"));
+            QCOMPARE(backend.projectPath(), dir.path());
+            QTRY_VERIFY_WITH_TIMEOUT(backend.agentAvailable(), 3000);
+            // It carries on from where it was: the agent is told what was said.
+            backend.sendMessage("Now a stopwatch");
+            QTRY_VERIFY_WITH_TIMEOUT(!backend.busy(), 3000);
+            QCOMPARE(backend.sessions().size(), 1);
+            QCOMPARE(backend.messages().size(), 4);
+            backend.deleteSession(id);
+            QVERIFY(backend.sessions().isEmpty());
         }
         qputenv("PATH", oldPath);
     }
@@ -816,6 +915,9 @@ private slots:
         QCoreApplication::removeTranslator(&translator);
         qputenv("PATH", oldPath);
     }
+
+private:
+    QTemporaryDir m_data;
 };
 
 QTEST_MAIN(OmachatTests)

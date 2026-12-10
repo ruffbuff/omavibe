@@ -164,32 +164,42 @@ ApplicationWindow {
 
                         // While the agent works: a spinner, what it is doing,
                         // and for how long.
-                        footer: Item {
+                        footer: Column {
                             width: transcript.width
-                            height: backend.busy ? 34 : 0
-                            visible: backend.busy
-                            Row {
-                                anchors.verticalCenter: parent.verticalCenter
-                                anchors.verticalCenterOffset: 4
-                                spacing: 8
-                                BusyIndicator {
-                                    running: backend.busy
-                                    width: 22
-                                    height: 22
-                                    padding: 2
-                                }
-                                Label {
+                            // The answer as it is written.
+                            AnswerView {
+                                visible: backend.liveText !== ""
+                                width: parent.width
+                                text: backend.liveText
+                                pixelSize: win.chatSize
+                            }
+                            Item {
+                                width: transcript.width
+                                height: backend.busy ? 34 : 0
+                                visible: backend.busy
+                                Row {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    width: Math.min(implicitWidth, transcript.width - 90)
-                                    text: backend.activity
-                                    color: win.secondary
-                                    elide: Text.ElideMiddle
-                                }
-                                Label {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: win.clock(win.seconds)
-                                    color: win.tertiary
-                                    font.pixelSize: win.small
+                                    anchors.verticalCenterOffset: 4
+                                    spacing: 8
+                                    BusyIndicator {
+                                        running: backend.busy
+                                        width: 22
+                                        height: 22
+                                        padding: 2
+                                    }
+                                    Label {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: Math.min(implicitWidth, transcript.width - 90)
+                                        text: backend.activity
+                                        color: win.secondary
+                                        elide: Text.ElideMiddle
+                                    }
+                                    Label {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: win.clock(win.seconds)
+                                        color: win.tertiary
+                                        font.pixelSize: win.small
+                                    }
                                 }
                             }
                         }
@@ -251,34 +261,37 @@ ApplicationWindow {
                                 }
 
                                 // The answer: prose and code blocks in order.
-                                Column {
-                                    id: answer
+                                AnswerView {
                                     visible: row.role === "assistant"
                                     width: parent.width
-                                    spacing: 10
-                                    Repeater {
-                                        model: row.role === "assistant" ? markdown.blocks(row.text) : []
-                                        delegate: Item {
-                                            id: piece
-                                            required property var modelData
-                                            width: answer.width
-                                            height: modelData.code ? code.height : prose.implicitHeight
-                                            MessageText {
-                                                id: prose
-                                                visible: !piece.modelData.code
-                                                width: parent.width
-                                                text: piece.modelData.code ? "" : piece.modelData.text
-                                                pixelSize: win.chatSize
-                                            }
-                                            CodeBlock {
-                                                id: code
-                                                visible: piece.modelData.code
-                                                width: parent.width
-                                                code: piece.modelData.code ? piece.modelData.text : ""
-                                                language: piece.modelData.language
-                                                pixelSize: win.chatSize
-                                            }
+                                    text: row.role === "assistant" ? row.text : ""
+                                    pixelSize: win.chatSize
+                                }
+
+                                // A screenshot the agent took of what it built.
+                                Item {
+                                    visible: row.role === "image"
+                                    width: parent.width
+                                    height: row.role === "image" ? shot.height + 2 : 0
+                                    Rectangle {
+                                        width: shot.width + 2
+                                        height: shot.height + 2
+                                        radius: Math.min(4, theme.radius)
+                                        color: "transparent"
+                                        border.color: theme.tint(theme.foreground, 0.2)
+                                        Image {
+                                            id: shot
+                                            x: 1
+                                            y: 1
+                                            width: Math.min(content.width - 2, 560)
+                                            height: implicitWidth > 0 ? width * implicitHeight / implicitWidth : 0
+                                            source: row.role === "image" ? "file://" + row.text : ""
+                                            sourceSize.width: 1120
+                                            fillMode: Image.PreserveAspectFit
+                                            asynchronous: true
                                         }
+                                        TapHandler { onTapped: Qt.openUrlExternally("file://" + row.text) }
+                                        HoverHandler { cursorShape: Qt.PointingHandCursor }
                                     }
                                 }
 
@@ -334,6 +347,32 @@ ApplicationWindow {
                                 text: modelData
                                 enabled: backend.agentAvailable
                                 onClicked: { messageField.text = modelData; messageField.forceActiveFocus() }
+                            }
+                        }
+
+                        // Earlier conversations, the newest few.
+                        Label {
+                            visible: backend.sessions.length > 0
+                            Layout.topMargin: 18
+                            Layout.leftMargin: 6
+                            text: qsTr("Recent")
+                            leftPadding: 4
+                            rightPadding: 4
+                            background: Rectangle { color: Qt.alpha(theme.background, 0.88) }
+                            font.family: theme.monoFamily
+                            font.weight: Font.DemiBold
+                            font.pixelSize: win.small
+                            color: win.tertiary
+                        }
+                        Repeater {
+                            model: backend.sessions.slice(0, 4)
+                            delegate: SessionRow {
+                                required property var modelData
+                                Layout.fillWidth: true
+                                title: modelData.title
+                                updated: modelData.updated
+                                onOpened: backend.openSession(modelData.id)
+                                onRemoved: backend.deleteSession(modelData.id)
                             }
                         }
                     }

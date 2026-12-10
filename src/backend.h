@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QElapsedTimer>
+#include <QSet>
+#include <QTimer>
 #include <QProcess>
 #include <QJsonObject>
 #include <QStringList>
@@ -30,6 +32,12 @@ class Backend : public QObject {
     Q_PROPERTY(QString modelName READ modelName NOTIFY modelChanged)
     Q_PROPERTY(QStringList efforts READ efforts NOTIFY modelChanged)
     Q_PROPERTY(QString effort READ effort WRITE setEffort NOTIFY modelChanged)
+    // The answer as it is being written, before it is a message of its own.
+    Q_PROPERTY(QString liveText READ liveText NOTIFY liveTextChanged)
+    // Earlier conversations, newest first: {id, title, updated, workspace}.
+    Q_PROPERTY(QVariantList sessions READ sessions NOTIFY sessionsChanged)
+    // The conversation being kept; empty until the first message.
+    Q_PROPERTY(QString sessionId READ sessionId NOTIFY sessionsChanged)
 
 public:
     explicit Backend(QObject *parent = nullptr);
@@ -49,6 +57,9 @@ public:
     QString modelName() const;
     QStringList efforts() const;
     QString effort() const { return m_effort; }
+    QString liveText() const { return m_live; }
+    QVariantList sessions() const { return m_sessions; }
+    QString sessionId() const { return m_sessionId; }
 
     void setProjectPath(const QString &path);
     void setCanEdit(bool canEdit);
@@ -66,6 +77,8 @@ public:
     Q_INVOKABLE void chooseFolder();
     Q_INVOKABLE void launchArtifact();
     Q_INVOKABLE void showArtifactFolder();
+    Q_INVOKABLE void openSession(const QString &id);
+    Q_INVOKABLE void deleteSession(const QString &id);
 
 signals:
     void agentChanged();
@@ -78,6 +91,8 @@ signals:
     void artifactChanged();
     void modelsChanged();
     void modelChanged();
+    void liveTextChanged();
+    void sessionsChanged();
 
 private slots:
     void readOutput();
@@ -87,6 +102,11 @@ private slots:
 
 private:
     void appendMessage(const QString &role, const QString &text);
+    QString dataDirectory() const;
+    void noteScreenshots(const QString &text);
+    void commitLive();
+    void saveSession();
+    void loadSessions();
     void setStatus(const QString &status);
     void setActivity(const QString &activity);
     void noteTouched(const QString &path);
@@ -128,4 +148,10 @@ private:
     bool m_agentAvailable = false;
     bool m_canEdit = false;
     bool m_stopped = false;
+    QString m_live;
+    int m_streamedBlocks = 0;
+    QTimer m_liveTimer;
+    QString m_sessionId;
+    QVariantList m_sessions;
+    QSet<QString> m_shots;
 };

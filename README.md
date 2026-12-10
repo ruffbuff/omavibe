@@ -11,6 +11,8 @@ Omachat is a small Omarchy-native chat window for the coding agent already conne
 - When the agent builds something, a button starts it: it runs a native app, installs and opens a web app (running its `install.sh`), or plays a game in Game Vibes.
 - The workspace is chosen in Settings, through the desktop's folder chooser, and remembered.
 - An animated ASCII background behind the chat (a moon over a meadow, a vortex), chosen in Settings. It is drawn in code in the theme's own colors, at the window's size, so the glyphs are always crisp, and it is veiled with the theme's background so text reads on dark and light themes. It moves all the time (turn off "Keep moving" in Settings to have it move only while the agent works) and holds still when the window is not in front.
+- Claude's answer appears as it is written. Screenshots the agent takes of what it built (`omarchy agent look`) are shown in the chat, and click to open full size.
+- Conversations are kept in `~/.local/share/omachat/history` and the latest are listed on the start screen: click to carry on, hover for the cross that deletes one.
 - Shows what the agent is doing: each step (reading, editing, running a command) as a quiet line in the chat, the current one next to a spinner and a timer, and a desktop notification when a long answer is ready while the window is in the background.
 - With "Can edit files" on, Claude may also run a short allowlist of commands (scaffold, cmake, `bin/build`, `bin/test`, `omarchy agent look`, git).
 - Runs `codex exec --json` in the selected project directory.
