@@ -20,7 +20,7 @@ void FolderPicker::pick(const QString &title) {
     }
     // The portal answers on a request path we can work out in advance, so we
     // listen before asking and cannot miss a fast answer.
-    const QString token = QStringLiteral("omachat%1").arg(++m_counter);
+    const QString token = QStringLiteral("omavibe%1").arg(++m_counter);
     const QString sender = bus.baseService().mid(1).replace('.', '_');
     if (!m_request.isEmpty())
         bus.disconnect(service, m_request, request, "Response", this, SLOT(response(uint, QVariantMap)));

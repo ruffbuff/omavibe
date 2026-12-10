@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
-import Omachat
+import Omavibe
 
 // The animated ASCII picture behind the chat, in the theme's colors, with the
 // window's own color laid over it: thickest in the middle where the text sits

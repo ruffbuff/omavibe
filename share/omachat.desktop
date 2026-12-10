@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Omachat
-Comment=Chat with the Omarchy coding agent
-Exec=omachat
-Icon=omachat
-Terminal=false
-Categories=Utility;
-StartupWMClass=omachat

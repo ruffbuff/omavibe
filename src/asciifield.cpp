@@ -161,7 +161,7 @@ AsciiField::AsciiField(QQuickItem *parent) : QQuickItem(parent) {
 }
 
 void AsciiField::registerType() {
-    qmlRegisterType<AsciiField>("Omachat", 1, 0, "AsciiField");
+    qmlRegisterType<AsciiField>("Omavibe", 1, 0, "AsciiField");
 }
 
 AsciiField::Cell AsciiField::sample(const QString &scene, double x, double y, double aspect, double t) {

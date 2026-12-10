@@ -19,6 +19,7 @@
 #include "backend.h"
 #include "asciifield.h"
 #include "backgrounds.h"
+#include "migration.h"
 #include "markdown.h"
 #include "theme.h"
 #include "translator.h"
@@ -169,7 +170,7 @@ QMap<QString, bool> translatables(const QString &folder, QStringList *problems) 
 
 } // namespace
 
-class OmachatTests : public QObject {
+class OmavibeTests : public QObject {
     Q_OBJECT
 
 private slots:
@@ -182,7 +183,7 @@ private slots:
     // Conversations and screenshots go to a folder of the test's own.
     void init() {
         QSettings().clear();
-        qputenv("OMACHAT_DATA", m_data.path().toLocal8Bit());
+        qputenv("OMAVIBE_DATA", m_data.path().toLocal8Bit());
         QDir(m_data.path()).removeRecursively();
     }
 
@@ -249,7 +250,7 @@ private slots:
             // Read-only run: no command is pre-approved, and Claude is briefed.
             QVERIFY(!plan.contains("--allowedTools"));
             QVERIFY(plan.contains("--append-system-prompt"));
-            QVERIFY(plan.contains("Omachat briefing"));
+            QVERIFY(plan.contains("Omavibe briefing"));
             args.close();
 
             // The model and effort chosen go to the agent, and are remembered.
@@ -280,15 +281,15 @@ private slots:
     }
 
     // Talks to the real agents on this machine, so it runs only on request:
-    // OMACHAT_LIVE=1 bin/test -V
+    // OMAVIBE_LIVE=1 bin/test -V
     void realAgentsAnswer_data() {
         QTest::addColumn<QString>("agent");
         QTest::newRow("codex") << "codex";
         QTest::newRow("claude") << "claude";
     }
     void realAgentsAnswer() {
-        if (qEnvironmentVariableIsEmpty("OMACHAT_LIVE"))
-            QSKIP("Set OMACHAT_LIVE=1 to talk to the real agents");
+        if (qEnvironmentVariableIsEmpty("OMAVIBE_LIVE"))
+            QSKIP("Set OMAVIBE_LIVE=1 to talk to the real agents");
         QFETCH(QString, agent);
         if (QStandardPaths::findExecutable(agent).isEmpty())
             QSKIP("Agent is not installed");
@@ -316,7 +317,7 @@ private slots:
         QTemporaryDir dir;
         QVERIFY(write(dir.filePath("shot.png"), "png"));
         // The screenshot has to be where `omarchy agent look` puts it.
-        const QString shot = "/tmp/look-omachattest.png";
+        const QString shot = "/tmp/look-omavibetest.png";
         QVERIFY(write(shot, "png"));
         QVERIFY(write(dir.filePath("omarchy-default-agent"), "#!/bin/sh\nprintf 'claude\\n'\n"));
         QVERIFY(write(dir.filePath("claude"),
@@ -452,14 +453,14 @@ private slots:
         qputenv("PATH", oldPath);
     }
 
-    // Sends OMACHAT_LIVE_PROMPT to the real agent, which may edit files in a
+    // Sends OMAVIBE_LIVE_PROMPT to the real agent, which may edit files in a
     // temp workspace, and prints every step it takes:
-    // OMACHAT_LIVE_AGENT=claude OMACHAT_LIVE_PROMPT="..." bin/test -V
+    // OMAVIBE_LIVE_AGENT=claude OMAVIBE_LIVE_PROMPT="..." bin/test -V
     void realAgentBuildsSomething() {
-        const QString agent = qEnvironmentVariable("OMACHAT_LIVE_AGENT");
-        const QString prompt = qEnvironmentVariable("OMACHAT_LIVE_PROMPT");
+        const QString agent = qEnvironmentVariable("OMAVIBE_LIVE_AGENT");
+        const QString prompt = qEnvironmentVariable("OMAVIBE_LIVE_PROMPT");
         if (agent.isEmpty() || prompt.isEmpty())
-            QSKIP("Set OMACHAT_LIVE_AGENT and OMACHAT_LIVE_PROMPT to run this");
+            QSKIP("Set OMAVIBE_LIVE_AGENT and OMAVIBE_LIVE_PROMPT to run this");
         QTemporaryDir dir, workspace;
         workspace.setAutoRemove(false);
         QVERIFY(write(dir.filePath("omarchy-default-agent"), "#!/bin/sh\nprintf '" + agent.toUtf8() + "\\n'\n"));
@@ -600,6 +601,27 @@ private slots:
         QCOMPARE(AsciiField::sample("none", 0.5, 0.5, 1.5, 0).glyph, ' ');
     }
 
+    void whatTheOldNameKeptMovesToTheNewOne() {
+        QTemporaryDir home;
+        const QString config = home.path() + "/config", data = home.path() + "/data";
+        QVERIFY(QDir().mkpath(config + "/Unknown Organization"));
+        QVERIFY(write(config + "/Unknown Organization/omachat.conf", "[General]\nworkspace=/x\n"));
+        QVERIFY(QDir().mkpath(data + "/omachat/history"));
+        QVERIFY(write(data + "/omachat/history/a.json", "{\"messages\":[{\"text\":\"" + data.toUtf8() + "/omachat/shots/1.png\"}]}"));
+        Migration::fromOmachat(config, data);
+        QVERIFY(QFile::exists(config + "/omavibe/omavibe.conf"));
+        QVERIFY(!QFile::exists(config + "/Unknown Organization/omachat.conf"));
+        QVERIFY(!QDir(data + "/omachat").exists());
+        QFile moved(data + "/omavibe/history/a.json");
+        QVERIFY(moved.open(QIODevice::ReadOnly));
+        const QByteArray text = moved.readAll();
+        QVERIFY(text.contains("/omavibe/shots/1.png"));
+        QVERIFY(!text.contains("omachat"));
+        // Doing it again, or with nothing to move, changes nothing.
+        Migration::fromOmachat(config, data);
+        QVERIFY(QFile::exists(data + "/omavibe/history/a.json"));
+    }
+
     void themeFallsBack() {
         QTemporaryDir dir;
         Theme theme(dir.path());
@@ -645,7 +667,7 @@ private slots:
         const QString command = fakeHyprctl(hypr.path());
         QVERIFY(write(hypr.filePath("response.json"), "{\"int\":4}"));
         QLocalServer events;
-        if (!events.listen("omachat-events-" + QUuid::createUuid().toString(QUuid::Id128)))
+        if (!events.listen("omavibe-events-" + QUuid::createUuid().toString(QUuid::Id128)))
             QSKIP("The test environment does not permit a local event socket");
 
         // Once on start, and once more when the event socket connects.
@@ -672,7 +694,7 @@ private slots:
         QTemporaryDir dir, hypr;
         const QString command = fakeHyprctl(hypr.path());
         QVERIFY(write(hypr.filePath("response.json"), "{\"int\":4}"));
-        const QString socketName = "omachat-events-" + QUuid::createUuid().toString(QUuid::Id128);
+        const QString socketName = "omavibe-events-" + QUuid::createUuid().toString(QUuid::Id128);
         Theme theme(dir.path(), nullptr, command, socketName);
         QTRY_COMPARE(theme.radius(), 4);
 
@@ -815,9 +837,9 @@ private slots:
                       "{\"type\":\"tool_use\",\"name\":\"Read\",\"input\":{\"file_path\":\"src/main.cpp\"}},"
                       "{\"type\":\"tool_use\",\"name\":\"Write\",\"input\":{\"file_path\":\"" + workspace.filePath("tally/install.sh").toUtf8()
                           + "\"}}]}}'\n"
-                      "sleep " + QByteArray(qEnvironmentVariableIsSet("OMACHAT_TEST_SHOT_BUSY") ? "3" : "0") + "\n"
-                      + (qEnvironmentVariableIsSet("OMACHAT_TEST_ANSWER")
-                             ? "cat '" + qgetenv("OMACHAT_TEST_ANSWER") + "'\n"
+                      "sleep " + QByteArray(qEnvironmentVariableIsSet("OMAVIBE_TEST_SHOT_BUSY") ? "3" : "0") + "\n"
+                      + (qEnvironmentVariableIsSet("OMAVIBE_TEST_ANSWER")
+                             ? "cat '" + qgetenv("OMAVIBE_TEST_ANSWER") + "'\n"
                              : QByteArray("echo '{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":"
                                           "\"## Plan\\n\\n- **Scaffold** the app\\n- Run `bin/test`\"}]}}'\n"))));
         for (const char *name : {"omarchy-default-agent", "claude"})
@@ -880,13 +902,13 @@ private slots:
         for (const char c : QByteArray("Make an app"))
             QTest::keyClick(window, c);
         QTest::keyClick(window, Qt::Key_Return, Qt::ShiftModifier);
-        if (const QString shot = qEnvironmentVariable("OMACHAT_TEST_SHOT_TYPING"); !shot.isEmpty())
+        if (const QString shot = qEnvironmentVariable("OMAVIBE_TEST_SHOT_TYPING"); !shot.isEmpty())
             window->grabWindow().save(shot);
         QVERIFY(backend.messages().isEmpty());
         for (const char c : QByteArray("now"))
             QTest::keyClick(window, c);
         QTest::keyClick(window, Qt::Key_Return);
-        if (const QString shot = qEnvironmentVariable("OMACHAT_TEST_SHOT_BUSY"); !shot.isEmpty()) {
+        if (const QString shot = qEnvironmentVariable("OMAVIBE_TEST_SHOT_BUSY"); !shot.isEmpty()) {
             QTest::qWait(1800);
             window->grabWindow().save(shot);
         }
@@ -900,13 +922,13 @@ private slots:
         QTRY_VERIFY(bar && bar->property("visible").toBool());
         auto *launch = window->findChild<QObject *>("launchButton");
         QVERIFY(launch && launch->property("text").toString().contains("Tally"));
-        if (const QString shot = qEnvironmentVariable("OMACHAT_TEST_SHOT"); !shot.isEmpty())
+        if (const QString shot = qEnvironmentVariable("OMAVIBE_TEST_SHOT"); !shot.isEmpty())
             window->grabWindow().save(shot);
 
         // The settings hold the workspace: Ctrl+, opens them, Esc goes back.
         QTest::keyClick(window, Qt::Key_Comma, Qt::ControlModifier);
         QTRY_COMPARE(window->property("page").toInt(), 1);
-        if (const QString shot = qEnvironmentVariable("OMACHAT_TEST_SHOT_SETTINGS"); !shot.isEmpty())
+        if (const QString shot = qEnvironmentVariable("OMAVIBE_TEST_SHOT_SETTINGS"); !shot.isEmpty())
             window->grabWindow().save(shot);
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_COMPARE(window->property("page").toInt(), 0);
@@ -920,5 +942,5 @@ private:
     QTemporaryDir m_data;
 };
 
-QTEST_MAIN(OmachatTests)
-#include "omachat_tests.moc"
+QTEST_MAIN(OmavibeTests)
+#include "omavibe_tests.moc"

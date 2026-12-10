@@ -1,4 +1,4 @@
-// omachat — one line on what it does.
+// omavibe — one line on what it does.
 
 #include <QGuiApplication>
 #include <QIcon>
@@ -7,6 +7,7 @@
 #include <QQmlContext>
 #include <QQuickStyle>
 #include <QQuickWindow>
+#include <QStandardPaths>
 #include <QTimer>
 #include <QUrl>
 
@@ -14,19 +15,23 @@
 #include "backend.h"
 #include "backgrounds.h"
 #include "markdown.h"
+#include "migration.h"
 #include "theme.h"
 #include "translator.h"
 
 int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
-    app.setApplicationName("omachat");
+    app.setApplicationName("omavibe");
+    app.setOrganizationName("omavibe");
+    Migration::fromOmachat(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation),
+                           QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation));
     app.setApplicationVersion("0.1.0");
 
-    // Matches the window to omachat.desktop, so the compositor (Wayland app_id)
+    // Matches the window to omavibe.desktop, so the compositor (Wayland app_id)
     // and the launcher pick up the installed icon. The compiled-in copy covers
     // a run from build/, and needs qt6-svg's icon engine.
-    app.setDesktopFileName("omachat");
-    app.setWindowIcon(QIcon::fromTheme("omachat", QIcon(":/omachat.svg")));
+    app.setDesktopFileName("omavibe");
+    app.setWindowIcon(QIcon::fromTheme("omavibe", QIcon(":/omavibe.svg")));
 
     QQuickStyle::setStyle("Material");
 

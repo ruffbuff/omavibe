@@ -165,7 +165,7 @@ Item {
             }
             Label {
                 Layout.fillWidth: true
-                text: qsTr("Omachat uses the agent chosen in the Omarchy Agents panel.")
+                text: qsTr("Omavibe uses the agent chosen in the Omarchy Agents panel.")
                 color: page.tertiary
                 wrapMode: Text.Wrap
             }

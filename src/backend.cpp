@@ -124,7 +124,7 @@ void Backend::agentProbeFinished(int exitCode, QProcess::ExitStatus exitStatus) 
     if (!available)
         setStatus(tr("Choose an agent in the Omarchy Agents panel"));
     else if (!agentAvailable())
-        setStatus(tr("Omachat supports Codex and Claude; Omarchy selected %1").arg(m_agent));
+        setStatus(tr("Omavibe supports Codex and Claude; Omarchy selected %1").arg(m_agent));
     else
         setStatus(tr("Connected to %1 through Omarchy").arg(agentName()));
 }
@@ -178,7 +178,7 @@ void Backend::sendMessage(const QString &message) {
         return;
     if (!agentAvailable()) {
         setStatus(m_agent.isEmpty() ? tr("No Omarchy agent is selected")
-                                    : tr("Omachat supports Codex and Claude; Omarchy selected %1").arg(m_agent));
+                                    : tr("Omavibe supports Codex and Claude; Omarchy selected %1").arg(m_agent));
         return;
     }
 
@@ -535,7 +535,7 @@ void Backend::processFinished(int exitCode, QProcess::ExitStatus exitStatus) {
     // A long run is often left in the background: say when it is done.
     if (m_runTime.elapsed() > 10000 && QGuiApplication::platformName() != "offscreen"
         && QGuiApplication::applicationState() != Qt::ApplicationActive)
-        QProcess::startDetached("notify-send", {"-a", "Omachat", tr("Omachat"), tr("The answer is ready")});
+        QProcess::startDetached("notify-send", {"-a", "Omavibe", tr("Omavibe"), tr("The answer is ready")});
 }
 
 void Backend::setStatus(const QString &status) {
@@ -735,9 +735,9 @@ void Backend::setEffort(const QString &effort) {
 
 // Where the app keeps what it makes: the conversations and their screenshots.
 QString Backend::dataDirectory() const {
-    if (const QString env = qEnvironmentVariable("OMACHAT_DATA"); !env.isEmpty())
+    if (const QString env = qEnvironmentVariable("OMAVIBE_DATA"); !env.isEmpty())
         return env;
-    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/omavibe";
 }
 
 // Each conversation is one JSON file, written whole and atomically, and a new

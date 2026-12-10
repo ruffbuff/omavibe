@@ -10,7 +10,7 @@ ApplicationWindow {
     minimumWidth: 560
     minimumHeight: 440
     visible: true
-    title: qsTr("Omachat")
+    title: qsTr("Omavibe")
     color: theme.background
     // Controls inherit this, so the whole window follows Omarchy's text size.
     font.pixelSize: theme.textSize

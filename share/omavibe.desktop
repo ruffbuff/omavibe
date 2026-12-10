@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Omavibe
+Comment=Build apps, web apps and games for Omarchy with your coding agent
+Exec=omavibe
+Icon=omavibe
+Terminal=false
+Categories=Utility;
+StartupWMClass=omavibe
