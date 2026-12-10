@@ -1251,8 +1251,93 @@ private slots:
         qputenv("HOME", oldHome);
     }
 
+    // The page check with a stand-in browser that prints what Chrome prints.
+    void projectChecksOpenAWebPage() {
+        QTemporaryDir tools, project;
+        QVERIFY(write(project.filePath("index.html"), "<html><body><button>1</button></body></html>"));
+        QVERIFY(write(project.filePath("icon.svg"), "<svg/>"));
+        QVERIFY(write(project.filePath("install.sh"), "title=\"X\"\n"));
+        QVERIFY(write(project.filePath("app.js"), "var a = 1;\n"));
+        // It writes the screenshot it is asked for, and the log is chosen by a file.
+        QVERIFY(write(tools.filePath("browser"),
+                      "#!/bin/sh\nfor a in \"$@\"; do case \"$a\" in --screenshot=*) : > \"${a#--screenshot=}\";; esac; done\n"
+                      "cat \"" + tools.filePath("log").toUtf8() + "\"\n"));
+        QVERIFY(QFile::setPermissions(tools.filePath("browser"), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        qputenv("OMAVIBE_BROWSER", tools.filePath("browser").toLocal8Bit());
+        auto run = [&](const QString &log) {
+            QVERIFY(write(tools.filePath("log"), log.toUtf8()));
+            ProjectChecks checks;
+            QSignalSpy finished(&checks, &ProjectChecks::finished);
+            checks.start("webapp", project.path(), "x");
+            QVERIFY(finished.wait(20000));
+            m_pageResults = finished.first().first().toList();
+        };
+        run("[1:1:INFO:CONSOLE:9] \"OMAVIBE_SMOKE buttons=1 changed=true\", source: file:///x (9)\n");
+        QCOMPARE(m_pageResults.size(), 3); // files, light, dark
+        for (const QVariant &result : std::as_const(m_pageResults))
+            QVERIFY(result.toMap().value("ok").toBool());
+        QVERIFY(m_pageResults.at(1).toMap().value("image").toString().startsWith("/tmp/look-page"));
+        // The page itself is not touched by the check.
+        QVERIFY(!QFile(project.filePath("index.html")).readAll().contains("OMAVIBE"));
+
+        run("[1:1:ERROR:CONSOLE:12] \"Uncaught ReferenceError: foo is not defined\", source: file:///x (12)\n");
+        QCOMPARE(m_pageResults.at(1).toMap().value("ok").toBool(), false);
+        QVERIFY(m_pageResults.at(1).toMap().value("detail").toString().contains("foo is not defined"));
+
+        // No browser on the machine: the page is not checked, and that is not a failure.
+        qputenv("OMAVIBE_BROWSER", "/nonexistent");
+        run("");
+        QCOMPARE(m_pageResults.size(), 1);
+        qunsetenv("OMAVIBE_BROWSER");
+    }
+
+    // The real Chrome, when there is one: a working page passes, a throwing one does not.
+    void realBrowserChecksAPage() {
+        if (ProjectChecks::findBrowser().isEmpty())
+            QSKIP("No Chrome or Chromium here");
+        QTemporaryDir project;
+        QVERIFY(write(project.filePath("index.html"),
+                      "<html><body><button id=b>1</button><script src=app.js></script></body></html>"));
+        QVERIFY(write(project.filePath("icon.svg"), "<svg xmlns='http://www.w3.org/2000/svg'/>"));
+        QVERIFY(write(project.filePath("install.sh"), "title=\"X\"\n"));
+        QVERIFY(write(project.filePath("app.js"), "document.getElementById('b').onclick=function(){this.textContent='2'};\n"));
+        auto run = [&]() {
+            ProjectChecks checks;
+            QSignalSpy finished(&checks, &ProjectChecks::finished);
+            checks.start("webapp", project.path(), "x");
+            return finished.wait(60000) ? finished.first().first().toList() : QVariantList();
+        };
+        QVariantList results = run();
+        QCOMPARE(results.size(), 3);
+        for (const QVariant &result : std::as_const(results))
+            QVERIFY2(result.toMap().value("ok").toBool(), qPrintable(result.toMap().value("detail").toString()));
+        QVERIFY(QFileInfo(results.at(1).toMap().value("image").toString()).size() > 100);
+        QVERIFY(write(project.filePath("app.js"), "document.getElementById('b').onclick=function(){nothing.here()};\n"));
+        results = run();
+        QCOMPARE(results.at(1).toMap().value("ok").toBool(), false);
+        QVERIFY(results.at(1).toMap().value("detail").toString().contains("nothing"));
+    }
+
+    // Runs the checks on a project that already exists and prints the results:
+    // OMAVIBE_CHECK_DIR=<dir> OMAVIBE_CHECK_KIND=webapp OMAVIBE_CHECK_NAME=<name> bin/test -V
+    void checksAnExistingProject() {
+        const QString dir = qEnvironmentVariable("OMAVIBE_CHECK_DIR");
+        if (dir.isEmpty())
+            QSKIP("Set OMAVIBE_CHECK_DIR (and OMAVIBE_CHECK_KIND, OMAVIBE_CHECK_NAME) to run this");
+        ProjectChecks checks;
+        QSignalSpy finished(&checks, &ProjectChecks::finished);
+        checks.start(qEnvironmentVariable("OMAVIBE_CHECK_KIND", "webapp"), dir, qEnvironmentVariable("OMAVIBE_CHECK_NAME"));
+        QVERIFY(finished.wait(900000));
+        for (const QVariant &entry : finished.first().first().toList()) {
+            const QVariantMap result = entry.toMap();
+            qInfo().noquote() << (result.value("ok").toBool() ? "ok  " : "FAIL") << result.value("name").toString() << "|"
+                              << result.value("image").toString() << "|" << result.value("detail").toString().left(200);
+        }
+    }
+
 private:
     QTemporaryDir m_data;
+    QVariantList m_pageResults;
 };
 
 QTEST_MAIN(OmavibeTests)

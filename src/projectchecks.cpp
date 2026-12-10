@@ -4,18 +4,13 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QRegularExpression>
+#include <QDirIterator>
 #include <QStandardPaths>
+#include <QUrl>
+#include <QUuid>
 #include <QTimer>
 
 #include <functional>
-
-namespace {
-
-QString output(QProcess *process) {
-    return QString::fromUtf8(process->readAllStandardOutput()) + QString::fromUtf8(process->readAllStandardError());
-}
-
-} // namespace
 
 ProjectChecks::ProjectChecks(QObject *parent) : QObject(parent) {}
 
@@ -243,14 +238,142 @@ void ProjectChecks::startFiles(const QString &kind) {
         script = m_dir + "/app.js";
     if (script.isEmpty()) {
         add(tr("Files"), true, {});
-        QTimer::singleShot(0, this, [this] { done(); });
+        QTimer::singleShot(0, this, [this, kind] { kind == "webapp" ? startPage() : done(); });
         return;
     }
-    runStep(this, m_step, node, {"--check", script}, m_dir, 30, [this](int code, QProcess::ExitStatus status, const QString &text) {
+    runStep(this, m_step, node, {"--check", script}, m_dir, 30, [this, kind](int code, QProcess::ExitStatus status, const QString &text) {
         if (!m_running)
             return;
         const bool ok = status == QProcess::NormalExit && code == 0;
         add(tr("Files"), ok, ok ? QString() : tail(text, 8));
-        done();
+        // A page that does not even parse is not worth opening.
+        if (ok && kind == "webapp")
+            startPage();
+        else
+            done();
     });
+}
+
+QString ProjectChecks::findBrowser() {
+    const QString chosen = qEnvironmentVariable("OMAVIBE_BROWSER");
+    if (!chosen.isEmpty())
+        return QFileInfo(chosen).isExecutable() ? chosen : QString();
+    for (const char *name : {"google-chrome-stable", "chromium", "chromium-browser", "google-chrome"}) {
+        const QString path = QStandardPaths::findExecutable(name);
+        if (!path.isEmpty())
+            return path;
+    }
+    return {};
+}
+
+QStringList ProjectChecks::pageErrors(const QString &log) {
+    QStringList errors;
+    for (const QString &line : log.split('\n', Qt::SkipEmptyParts))
+        // Chrome reports every console message as INFO, errors included, so the
+        // message says what it is.
+        if (line.contains(":ERROR:CONSOLE") || line.contains("OMAVIBE_ERROR") || line.contains("\"Uncaught ")
+            || line.contains("Failed to load resource"))
+            errors << line.trimmed();
+    return errors;
+}
+
+// Opens the page in a headless browser, in a copy with a small script added
+// that presses every button and some keys: a page that throws, or links to a
+// file that is not there, fails; and the screenshots show it to the person.
+// Without a browser on the machine the check is skipped, which is not a failure.
+void ProjectChecks::startPage() {
+    const QString browser = findBrowser();
+    if (browser.isEmpty()) {
+        done();
+        return;
+    }
+    emit progress(tr("Opening the page"));
+    m_copy = std::make_unique<QTemporaryDir>();
+    int copied = 0;
+    for (QDirIterator it(m_dir, QDir::Files | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
+         it.hasNext() && copied < 300;) {
+        const QString relative = QDir(m_dir).relativeFilePath(it.next());
+        if (relative.startsWith('.') || relative.contains("/.") || relative.startsWith("node_modules/")
+            || relative.startsWith("build/") || it.fileInfo().size() > 8 * 1024 * 1024)
+            continue;
+        QDir().mkpath(QFileInfo(m_copy->filePath(relative)).absolutePath());
+        QFile::copy(it.filePath(), m_copy->filePath(relative));
+        ++copied;
+    }
+    QFile page(m_copy->filePath("index.html"));
+    if (!page.open(QIODevice::ReadWrite)) {
+        done();
+        return;
+    }
+    QString html = QString::fromUtf8(page.readAll());
+    const QString smoke = QStringLiteral(
+        "<script>(function(){window.addEventListener('error',function(e){console.error('OMAVIBE_ERROR '+e.message);});"
+        "window.addEventListener('load',function(){var before=document.body.innerText;"
+        "var buttons=[].slice.call(document.querySelectorAll('button,[role=button]'));"
+        "buttons.forEach(function(b){try{b.click();}catch(e){console.error('OMAVIBE_ERROR '+e.message);}});"
+        "['1','+','2','Enter'].forEach(function(k){[document,document.body].forEach(function(t){"
+        "t.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true}));});});"
+        "console.log('OMAVIBE_SMOKE buttons='+buttons.length+' changed='+(document.body.innerText!==before));});})();</script>");
+    const int body = html.lastIndexOf("</body>", -1, Qt::CaseInsensitive);
+    html.insert(body >= 0 ? body : html.size(), smoke);
+    page.seek(0);
+    page.resize(0);
+    page.write(html.toUtf8());
+    page.close();
+
+    // The light look and the dark one: a page is meant to follow the desktop.
+    // (Blink's setting is 0 for dark and 1 for light.)
+    const struct {
+        QString name;
+        QStringList options;
+    } variants[] = {{tr("Page, light"), {"--blink-settings=preferredColorScheme=1"}},
+                    {tr("Page, dark"), {"--blink-settings=preferredColorScheme=0"}}};
+    m_looks.clear();
+    m_looks.reserve(2);
+    for (const auto &variant : variants) {
+        Look look;
+        look.name = variant.name;
+        look.options = variant.options;
+        m_looks.push_back(std::move(look));
+    }
+    m_looksLeft = int(m_looks.size());
+    for (size_t i = 0; i < m_looks.size(); ++i) {
+        Look &look = m_looks[i];
+        // The name `omarchy agent look` gives its screenshots, so the chat shows them the same way.
+        const QString shot = "/tmp/look-page" + QUuid::createUuid().toString(QUuid::Id128).left(6) + ".png";
+        look.image = shot;
+        look.process = std::make_unique<QProcess>();
+        QProcess *process = look.process.get();
+        process->setProcessChannelMode(QProcess::MergedChannels);
+        auto *limit = new QTimer(process);
+        limit->setSingleShot(true);
+        connect(limit, &QTimer::timeout, process, [process] { process->kill(); });
+        connect(process, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
+                [this, i, process](int, QProcess::ExitStatus status) {
+                    if (!m_running)
+                        return;
+                    const QString text = QString::fromUtf8(process->readAll());
+                    QStringList errors = pageErrors(text);
+                    if (status != QProcess::NormalExit)
+                        errors << tr("The browser did not finish");
+                    else if (!QFile::exists(m_looks[i].image))
+                        errors << tr("The browser made no screenshot");
+                    m_looks[i].detail = errors.isEmpty() ? QString() : tail(errors.join('\n'), 6);
+                    if (!QFile::exists(m_looks[i].image))
+                        m_looks[i].image.clear();
+                    m_looks[i].process.release()->deleteLater();
+                    if (--m_looksLeft > 0)
+                        return;
+                    for (const Look &finished : m_looks)
+                        add(finished.name, finished.detail.isEmpty(), finished.detail, finished.image);
+                    done();
+                });
+        limit->start(60 * 1000);
+        process->start(browser, {"--headless=new", "--disable-gpu", "--no-first-run", "--disable-extensions",
+                                 "--user-data-dir=" + m_copy->filePath(QString(".profile%1").arg(i)),
+                                 "--enable-logging=stderr", "--v=0", "--virtual-time-budget=4000",
+                                 "--window-size=480,720", look.options.at(0), "--screenshot=" + shot,
+                                 QUrl::fromLocalFile(m_copy->filePath("index.html")).toString()});
+        process->closeWriteChannel();
+    }
 }

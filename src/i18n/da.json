@@ -134,5 +134,10 @@
   "Add to launcher": "Føj til starteren",
   "Install into your app launcher (Super+Space)": "Installer i din programstarter (Super+Space)",
   "%1 is in the app launcher": "%1 er i programstarteren",
-  "Adding %1 to the app launcher…": "Føjer %1 til programstarteren…"
+  "Adding %1 to the app launcher…": "Føjer %1 til programstarteren…",
+  "Opening the page": "Åbner siden",
+  "Page, dark": "Side, mørk",
+  "Page, light": "Side, lys",
+  "The browser did not finish": "Browseren blev ikke færdig",
+  "The browser made no screenshot": "Browseren lavede intet skærmbillede"
 }

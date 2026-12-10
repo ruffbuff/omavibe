@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QProcess>
 #include <QStringList>
+#include <QTemporaryDir>
 #include <QVariantList>
 
 #include <memory>
@@ -33,6 +34,10 @@ public:
     // works regardless, and it is not the agent's to fix.
     static QStringList lintProblems(const QString &output);
     static QString tail(const QString &output, int lines);
+    // The browser that can load a page headless, or empty. OMAVIBE_BROWSER overrides the search.
+    static QString findBrowser();
+    // The console lines of a page load that are errors (an uncaught exception, a missing file).
+    static QStringList pageErrors(const QString &log);
 
 signals:
     void runningChanged();
@@ -52,6 +57,7 @@ private:
     void startApp();
     void startLooks();
     void startFiles(const QString &kind);
+    void startPage();
     void runTests();
     void done();
     void add(const QString &name, bool ok, const QString &detail, const QString &image = {});
@@ -63,4 +69,5 @@ private:
     std::unique_ptr<QProcess> m_step;
     std::vector<Look> m_looks;
     int m_looksLeft = 0;
+    std::unique_ptr<QTemporaryDir> m_copy;
 };

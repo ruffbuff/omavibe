@@ -134,5 +134,10 @@
   "Add to launcher": "Add to launcher",
   "Install into your app launcher (Super+Space)": "Install into your app launcher (Super+Space)",
   "%1 is in the app launcher": "%1 is in the app launcher",
-  "Adding %1 to the app launcher…": "Adding %1 to the app launcher…"
+  "Adding %1 to the app launcher…": "Adding %1 to the app launcher…",
+  "Opening the page": "Opening the page",
+  "Page, dark": "Page, dark",
+  "Page, light": "Page, light",
+  "The browser did not finish": "The browser did not finish",
+  "The browser made no screenshot": "The browser made no screenshot"
 }
