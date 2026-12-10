@@ -471,8 +471,10 @@ private slots:
             QVERIFY(backgrounds.currentUrl().endsWith("moon.mp4"));
             backgrounds.setCurrent("nonsense");
             QCOMPARE(backgrounds.current(), QString("moon"));
-            // Moving unless told otherwise.
+            // Moving, and recoloured with the theme, unless told otherwise.
             QVERIFY(backgrounds.always());
+            QVERIFY(backgrounds.matchTheme());
+            backgrounds.setMatchTheme(false);
             backgrounds.setCurrent("vortex");
             backgrounds.setAlways(false);
         }
@@ -480,6 +482,7 @@ private slots:
             Backgrounds again(dir.path());
             QCOMPARE(again.current(), QString("vortex"));
             QVERIFY(!again.always());
+            QVERIFY(!again.matchTheme());
             // Choosing none is remembered as none, not as "never chose".
             again.setCurrent("");
         }

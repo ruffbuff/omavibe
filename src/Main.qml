@@ -96,7 +96,10 @@ ApplicationWindow {
         sourceComponent: BackgroundVideo {
             source: backgrounds.currentUrl
             playing: win.active && (backgrounds.always || backend.busy)
-            veil: transcript.count > 0 || win.page === 1 ? 0.9 : 0.7
+            matchTheme: backgrounds.matchTheme
+            // More of the window's color when there is something to read.
+            veilCenter: transcript.count > 0 || win.page === 1 ? 0.94 : 0.72
+            veilEdge: transcript.count > 0 || win.page === 1 ? 0.78 : 0.45
             onReadyChanged: backdrop.videoReady = ready
         }
     }

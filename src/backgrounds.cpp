@@ -61,6 +61,7 @@ Backgrounds::Backgrounds(const QString &directory, QObject *parent) : QObject(pa
         m_current = m_entries.first().toMap().value("id").toString();
     // Moving by default: that is the point of an animated background.
     m_always = settings.value("background/always", true).toBool();
+    m_matchTheme = settings.value("background/matchTheme", true).toBool();
 }
 
 QString Backgrounds::currentUrl() const {
@@ -87,4 +88,12 @@ void Backgrounds::setAlways(bool always) {
     m_always = always;
     QSettings().setValue("background/always", always);
     emit alwaysChanged();
+}
+
+void Backgrounds::setMatchTheme(bool match) {
+    if (match == m_matchTheme)
+        return;
+    m_matchTheme = match;
+    QSettings().setValue("background/matchTheme", match);
+    emit matchThemeChanged();
 }

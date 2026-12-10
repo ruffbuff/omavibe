@@ -15,6 +15,8 @@ class Backgrounds : public QObject {
     Q_PROPERTY(QString current READ current WRITE setCurrent NOTIFY currentChanged)
     Q_PROPERTY(QString currentUrl READ currentUrl NOTIFY currentChanged)
     Q_PROPERTY(bool always READ always WRITE setAlways NOTIFY alwaysChanged)
+    // Whether the picture is recoloured with the theme's accent, or shown as it was drawn.
+    Q_PROPERTY(bool matchTheme READ matchTheme WRITE setMatchTheme NOTIFY matchThemeChanged)
 
 public:
     // Tests pass their own folder; the app looks in the usual places.
@@ -24,6 +26,8 @@ public:
     QString current() const { return m_current; }
     QString currentUrl() const;
     bool always() const { return m_always; }
+    bool matchTheme() const { return m_matchTheme; }
+    void setMatchTheme(bool match);
     void setCurrent(const QString &id);
     void setAlways(bool always);
 
@@ -33,9 +37,11 @@ signals:
     void entriesChanged();
     void currentChanged();
     void alwaysChanged();
+    void matchThemeChanged();
 
 private:
     QVariantList m_entries;
     QString m_current;
-    bool m_always = false;
+    bool m_always = true;
+    bool m_matchTheme = true;
 };

@@ -104,13 +104,24 @@ Item {
                     }
                 }
             }
-            Chip {
+            Flow {
+                Layout.fillWidth: true
                 Layout.topMargin: 4
-                text: qsTr("Keep moving")
-                dot: true
-                active: backgrounds.always
-                enabled: backgrounds.current !== ""
-                onClicked: backgrounds.always = !backgrounds.always
+                spacing: 6
+                Chip {
+                    text: qsTr("Keep moving")
+                    dot: true
+                    active: backgrounds.always
+                    enabled: backgrounds.current !== ""
+                    onClicked: backgrounds.always = !backgrounds.always
+                }
+                Chip {
+                    text: qsTr("Match theme colors")
+                    dot: true
+                    active: backgrounds.matchTheme
+                    enabled: backgrounds.current !== ""
+                    onClicked: backgrounds.matchTheme = !backgrounds.matchTheme
+                }
             }
         }
 
