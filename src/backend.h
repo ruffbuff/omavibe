@@ -33,6 +33,9 @@ class Backend : public QObject {
     Q_PROPERTY(QStringList efforts READ efforts NOTIFY modelChanged)
     Q_PROPERTY(QString effort READ effort WRITE setEffort NOTIFY modelChanged)
     // The answer as it is being written, before it is a message of its own.
+    // Whether the sidebar is shown and how wide it is: remembered between runs.
+    Q_PROPERTY(bool sidebarOpen READ sidebarOpen WRITE setSidebarOpen NOTIFY sidebarChanged)
+    Q_PROPERTY(int sidebarWidth READ sidebarWidth WRITE setSidebarWidth NOTIFY sidebarChanged)
     Q_PROPERTY(QString liveText READ liveText NOTIFY liveTextChanged)
     // Earlier conversations, newest first: {id, title, updated, workspace}.
     Q_PROPERTY(QVariantList sessions READ sessions NOTIFY sessionsChanged)
@@ -58,6 +61,12 @@ public:
     QStringList efforts() const;
     QString effort() const { return m_effort; }
     QString liveText() const { return m_live; }
+    bool sidebarOpen() const { return m_sidebarOpen; }
+    int sidebarWidth() const { return m_sidebarWidth; }
+    void setSidebarOpen(bool open);
+    void setSidebarWidth(int width);
+    // "claude-sonnet-5-5[1m]" as a person writes it: "Sonnet 5.5".
+    static QString prettyModelId(const QString &id);
     QVariantList sessions() const { return m_sessions; }
     QString sessionId() const { return m_sessionId; }
 
@@ -94,6 +103,7 @@ signals:
     void modelChanged();
     void liveTextChanged();
     void sessionsChanged();
+    void sidebarChanged();
 
 private slots:
     void readOutput();
@@ -108,6 +118,7 @@ private:
     void commitLive();
     void saveSession();
     void loadSessions();
+    void learnModel(const QString &id);
     void setStatus(const QString &status);
     void setActivity(const QString &activity);
     void noteTouched(const QString &path);
@@ -153,6 +164,9 @@ private:
     int m_streamedBlocks = 0;
     QTimer m_liveTimer;
     QString m_sessionId;
+    QString m_defaultName;
+    bool m_sidebarOpen = true;
+    int m_sidebarWidth = 236;
     // A name the person gave the conversation; empty while it is named after its first message.
     QString m_sessionTitle;
     QVariantList m_sessions;

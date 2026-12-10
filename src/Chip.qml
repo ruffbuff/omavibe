@@ -12,6 +12,9 @@ Button {
     // For one that opens a list: whether the list is open now. The arrow
     // points sideways while it is closed and down once it is open.
     property bool expanded: false
+    // An optional pixel icon before the text, drawn in `iconColor`.
+    property var iconRows: []
+    property color iconColor: theme.foreground
 
     implicitHeight: 28
     leftPadding: 10
@@ -45,6 +48,13 @@ Button {
             height: 8
             color: root.active ? theme.accent : "transparent"
             border.color: root.active ? theme.accent : Qt.alpha(theme.foreground, 0.55)
+        }
+        PixelIcon {
+            visible: root.iconRows.length > 0
+            anchors.verticalCenter: parent.verticalCenter
+            pixel: 1
+            rows: root.iconRows
+            color: root.iconColor
         }
         Label {
             anchors.verticalCenter: parent.verticalCenter

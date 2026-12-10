@@ -38,6 +38,8 @@ Backend::Backend(QObject *parent)
     // where Omarchy apps live, rather than wherever the launcher started us.
     const QString saved = QSettings().value("workspace").toString();
     const QString work = QDir::homePath() + "/Work";
+    m_sidebarOpen = QSettings().value("sidebar/open", true).toBool();
+    m_sidebarWidth = qBound(180, QSettings().value("sidebar/width", 236).toInt(), 420);
     m_projectPath = QDir(saved).exists() && !saved.isEmpty() ? saved : QDir(work).exists() ? work : QDir::homePath();
     // Streamed text reaches the window at most every 50 ms: it is shown as
     // it comes, but not re-laid out for every few characters.
@@ -397,6 +399,9 @@ void Backend::parseClaudeEvent(const QJsonObject &event) {
                     m_liveTimer.start();
             }
         }
+    } else if (type == "system" && event.value("subtype").toString() == "init") {
+        if (!event.value("model").toString().isEmpty())
+            learnModel(event.value("model").toString());
     } else if (type == "assistant") {
         for (const QJsonValue &block : event.value("message").toObject().value("content").toArray()) {
             const QJsonObject object = block.toObject();
@@ -653,12 +658,18 @@ void Backend::loadModels() {
     m_models.append(QVariantMap{{"id", ""}, {"name", tr("Default")},
                                 {"description", configured.isEmpty() ? tr("What the agent is set to use")
                                                                      : tr("Set in the agent: %1").arg(configured)}});
+    // What the default was the last time the agent ran, so the button can say so.
+    m_defaultName = QSettings().value("modelName/" + m_agent + "/default").toString();
     const QStringList standard{"low", "medium", "high", "xhigh", "max"};
     if (m_agent == "claude") {
-        const QStringList names{"Fable", "Opus", "Sonnet", "Haiku"};
-        for (const QString &name : names)
-            m_models.append(QVariantMap{{"id", name.toLower()}, {"name", name}, {"description", QString()},
-                                        {"efforts", standard}});
+        // The versions as last known: what Claude reported when it last ran
+        // (see learnModel), else the current ones.
+        const QList<QPair<QString, QString>> known{{"fable", "Fable 5.2"}, {"opus", "Opus 5.5"},
+                                                   {"sonnet", "Sonnet 5.5"}, {"haiku", "Haiku 5.5"}};
+        for (const auto &[alias, name] : known)
+            m_models.append(QVariantMap{{"id", alias},
+                                        {"name", QSettings().value("modelName/claude/" + alias, name).toString()},
+                                        {"description", QString()}, {"efforts", standard}});
     } else if (m_agent == "codex") {
         QFile cache(qEnvironmentVariable("CODEX_HOME", QDir::homePath() + "/.codex") + "/models_cache.json");
         if (cache.open(QIODevice::ReadOnly)) {
@@ -695,7 +706,8 @@ void Backend::loadModels() {
 QString Backend::modelName() const {
     for (const QVariant &entry : m_models)
         if (entry.toMap().value("id").toString() == m_model)
-            return m_model.isEmpty() ? tr("Default model") : entry.toMap().value("name").toString();
+            return m_model.isEmpty() ? (m_defaultName.isEmpty() ? tr("Default model") : m_defaultName)
+                                     : entry.toMap().value("name").toString();
     return tr("Default model");
 }
 
@@ -706,6 +718,69 @@ QStringList Backend::efforts() const {
         if (entry.toMap().value("id").toString() == m_model && entry.toMap().contains("efforts"))
             return entry.toMap().value("efforts").toStringList();
     return {"low", "medium", "high", "xhigh", "max"};
+}
+
+// "claude-sonnet-5-5[1m]" -> "Sonnet 5.5"; "claude-opus-4-1-20250805" -> "Opus 4.1".
+QString Backend::prettyModelId(const QString &id) {
+    QString name = id;
+    name.remove(QRegularExpression("\\[.*\\]$"));
+    name.remove(QRegularExpression("-\\d{8}$"));
+    if (name.startsWith("claude-"))
+        name.remove(0, 7);
+    const QStringList parts = name.split('-');
+    if (parts.isEmpty() || parts.first().isEmpty())
+        return id;
+    QStringList digits;
+    for (int i = 1; i < parts.size(); ++i)
+        digits << parts[i];
+    const QString family = parts.first().left(1).toUpper() + parts.first().mid(1);
+    return digits.isEmpty() ? family : family + " " + digits.join('.');
+}
+
+// Claude says which model answered, so the names in the window are the real
+// ones: remembered, and shown from then on.
+void Backend::learnModel(const QString &id) {
+    const QString name = prettyModelId(id);
+    const QString family = name.section(' ', 0, 0).toLower();
+    QSettings settings;
+    bool changed = false;
+    if (m_model.isEmpty()) {
+        if (m_defaultName != name) {
+            m_defaultName = name;
+            settings.setValue("modelName/claude/default", name);
+            changed = true;
+        }
+    }
+    for (QVariant &entry : m_models) {
+        QVariantMap map = entry.toMap();
+        if (map.value("id").toString() == family && map.value("name").toString() != name) {
+            map["name"] = name;
+            entry = map;
+            settings.setValue("modelName/claude/" + family, name);
+            changed = true;
+        }
+    }
+    if (changed) {
+        emit modelsChanged();
+        emit modelChanged();
+    }
+}
+
+void Backend::setSidebarOpen(bool open) {
+    if (open == m_sidebarOpen)
+        return;
+    m_sidebarOpen = open;
+    QSettings().setValue("sidebar/open", open);
+    emit sidebarChanged();
+}
+
+void Backend::setSidebarWidth(int width) {
+    width = qBound(180, width, 420);
+    if (width == m_sidebarWidth)
+        return;
+    m_sidebarWidth = width;
+    QSettings().setValue("sidebar/width", width);
+    emit sidebarChanged();
 }
 
 void Backend::setModel(const QString &id) {

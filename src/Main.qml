@@ -41,8 +41,12 @@ ApplicationWindow {
     property int page: 0
     // Follow new text only while the reader is at the bottom.
     property bool following: true
+    onPageChanged: pageFade.restart()
+    // A panel with a narrow strip on its left: the sidebar's mark.
+    readonly property var sidebarIcon: ["#########", "#.#.....#", "#.#.....#", "#.#.....#", "#.#.....#", "#########"]
 
     Shortcut { sequence: "Ctrl+,"; onActivated: win.page = win.page === 0 ? 1 : 0 }
+    Shortcut { sequence: "Ctrl+B"; onActivated: backend.sidebarOpen = !backend.sidebarOpen }
     Shortcut { sequence: "Ctrl+L"; onActivated: { win.page = 1; settings.focusFolder() } }
     Shortcut { sequence: "Ctrl+E"; enabled: !backend.busy; onActivated: backend.canEdit = !backend.canEdit }
     Shortcut { sequence: "Ctrl+M"; enabled: win.page === 0 && !backend.busy; onActivated: modelPicker.open() }
@@ -93,8 +97,8 @@ ApplicationWindow {
             scene: backgrounds.current
             running: win.active && (backgrounds.always || backend.busy)
             // More of the window's color when there is something to read.
-            veilCenter: transcript.count > 0 || win.page === 1 ? 0.92 : 0.68
-            veilEdge: transcript.count > 0 || win.page === 1 ? 0.75 : 0.15
+            veilCenter: transcript.count > 0 || win.page === 1 ? 0.92 : 0.82
+            veilEdge: transcript.count > 0 || win.page === 1 ? 0.75 : 0.2
         }
     }
 
@@ -107,15 +111,68 @@ ApplicationWindow {
             anchors.fill: parent
             spacing: 0
 
-            Sidebar {
-                id: sidebar
-                objectName: "sidebar"
-                Layout.preferredWidth: 236
+            // The sidebar slides in and out, and its edge is dragged to resize it.
+            Item {
+                id: sidebarHost
                 Layout.fillHeight: true
-                page: win.page
-                onNewConversation: { backend.clearConversation(); win.page = 0; messageField.forceActiveFocus() }
-                onConversationOpened: { win.page = 0; win.following = true; messageField.forceActiveFocus() }
-                onSettingsOpened: win.page = win.page === 1 ? 0 : 1
+                clip: true
+                readonly property bool shown: backend.sidebarOpen && win.width >= 640
+                property bool dragging: false
+                Layout.preferredWidth: shown ? backend.sidebarWidth : 0
+                Behavior on Layout.preferredWidth {
+                    enabled: !sidebarHost.dragging
+                    NumberAnimation { duration: 240; easing.type: Easing.OutCubic }
+                }
+                opacity: shown ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: 200 } }
+
+                Sidebar {
+                    id: sidebar
+                    objectName: "sidebar"
+                    // Always laid out at its full width, so it is revealed, not squeezed.
+                    x: win.rightToLeft ? parent.width - width : 0
+                    width: backend.sidebarWidth
+                    height: parent.height
+                    page: win.page
+                    onNewConversation: { backend.clearConversation(); win.page = 0; messageField.forceActiveFocus() }
+                    onConversationOpened: { win.page = 0; win.following = true; messageField.forceActiveFocus() }
+                    onSettingsOpened: win.page = win.page === 1 ? 0 : 1
+                    onHideRequested: backend.sidebarOpen = false
+                }
+
+                // The edge: wide enough to grab, a thin line when pointed at.
+                Item {
+                    objectName: "sidebarEdge"
+                    anchors.right: parent.right
+                    width: 9
+                    height: parent.height
+                    visible: sidebarHost.shown
+                    Rectangle {
+                        anchors.right: parent.right
+                        width: 2
+                        height: parent.height
+                        color: theme.accent
+                        opacity: grab.pressed ? 0.9 : grab.containsMouse ? 0.5 : 0
+                        Behavior on opacity { NumberAnimation { duration: 150 } }
+                    }
+                    MouseArea {
+                        id: grab
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        preventStealing: true
+                        cursorShape: Qt.SplitHCursor
+                        onPressed: sidebarHost.dragging = true
+                        onReleased: sidebarHost.dragging = false
+                        onCanceled: sidebarHost.dragging = false
+                        onPositionChanged: mouse => {
+                            if (!pressed)
+                                return
+                            const x = mapToItem(sidebarHost, mouse.x, 0).x
+                            backend.sidebarWidth = Math.min(Math.round(win.rightToLeft ? sidebarHost.width - x : x), win.width * 0.5)
+                        }
+                        onDoubleClicked: backend.sidebarWidth = 236
+                    }
+                }
             }
 
             Item {
@@ -123,16 +180,28 @@ ApplicationWindow {
                 Layout.fillHeight: true
 
         StackLayout {
+            id: pages
             anchors.fill: parent
             anchors.margins: 16
             currentIndex: win.page
 
-            ColumnLayout {
-                spacing: 12
+            Item {
+                id: chatPage
+                // No conversation yet: the composer sits in the middle under a
+                // line of text, and moves to the bottom once something is sent.
+                readonly property bool empty: transcript.count === 0 && backend.liveText === ""
+                // The move is animated only when it happens, not while the
+                // composer grows with a longer message.
+                property bool settling: false
+                onEmptyChanged: { settling = true; settleTimer.restart() }
+                Timer { id: settleTimer; interval: 420; onTriggered: chatPage.settling = false }
 
                 Item {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.bottom: dock.top
+                    anchors.bottomMargin: 12
 
                     ListView {
                         id: transcript
@@ -311,47 +380,60 @@ ApplicationWindow {
                         }
                     }
 
-                    // The empty state: one question and three ways to start.
+                    // The empty state: what this is, above the composer.
                     ColumnLayout {
-                        anchors.centerIn: parent
-                        width: Math.min(parent.width - 32, 420)
-                        spacing: 6
-                        visible: transcript.count === 0
+                        id: hero
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: 28
+                        width: Math.min(parent.width - 32, 560)
+                        spacing: 10
+                        opacity: chatPage.empty ? 1 : 0
+                        visible: opacity > 0
+                        Behavior on opacity { NumberAnimation { duration: 240 } }
 
                         Label {
                             Layout.fillWidth: true
-                            Layout.bottomMargin: 10
                             text: qsTr("What are we building?")
                             // The hero line of omarchy.org: monospace, tight.
                             font.family: theme.monoFamily
-                            font.pixelSize: theme.textSize * 2
+                            font.pixelSize: theme.textSize * 2.2
                             font.weight: Font.Medium
-                            font.letterSpacing: -0.5
+                            font.letterSpacing: -0.6
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.Wrap
                         }
-                        Repeater {
-                            model: [qsTr("Make a new Omarchy app"), qsTr("Make an Omarchy web app"),
-                                    qsTr("Review this project")]
-                            delegate: ActionButton {
-                                required property string modelData
-                                Layout.fillWidth: true
-                                text: modelData
-                                enabled: backend.agentAvailable
-                                onClicked: { messageField.text = modelData; messageField.forceActiveFocus() }
-                            }
+                        Label {
+                            Layout.fillWidth: true
+                            text: qsTr("Describe an app, a web app or a game. Your Omarchy agent builds it, and you run it from here.")
+                            color: win.secondary
+                            font.pixelSize: win.chatSize
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.Wrap
                         }
                     }
                 }
+
+                // Under the composer: the artifact bar, the composer, and ideas
+                // for a first message.
+                ColumnLayout {
+                    id: dock
+                    width: Math.min(parent.width, win.columnWidth)
+                    x: Math.round((parent.width - width) / 2)
+                    spacing: 12
+                    y: chatPage.empty ? Math.round(chatPage.height * 0.5 - composer.height / 2 + 24)
+                                      : chatPage.height - statusRow.height - 12 - height
+                    Behavior on y {
+                        enabled: chatPage.settling
+                        NumberAnimation { duration: 360; easing.type: Easing.OutCubic }
+                    }
 
                 // What the agent just built, and the way to start it.
                 Rectangle {
                     id: artifactBar
                     objectName: "artifactBar"
                     visible: backend.artifact.label !== undefined && !backend.busy
-                    Layout.alignment: Qt.AlignHCenter
                     Layout.fillWidth: true
-                    Layout.maximumWidth: win.columnWidth
                     Layout.preferredHeight: 48
                     radius: theme.radius
                     color: win.surface
@@ -390,9 +472,7 @@ ApplicationWindow {
                 // longer message.
                 Rectangle {
                     id: composer
-                    Layout.alignment: Qt.AlignHCenter
                     Layout.fillWidth: true
-                    Layout.maximumWidth: win.columnWidth
                     Layout.preferredHeight: composerColumn.implicitHeight + 16
                     radius: theme.radius
                     color: win.surface
@@ -487,10 +567,44 @@ ApplicationWindow {
                     }
                 }
 
+                    // Starting points: they fill in the message and wait, the
+                    // person finishes it and sends it.
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: chatPage.empty ? 28 : 0
+                        opacity: chatPage.empty ? 1 : 0
+                        visible: opacity > 0
+                        Behavior on opacity { NumberAnimation { duration: 240 } }
+                        Row {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            spacing: 8
+                            Repeater {
+                                model: [
+                                    { label: qsTr("New app"), prompt: qsTr("Make a new Omarchy app: ") },
+                                    { label: qsTr("Web app"), prompt: qsTr("Make an Omarchy web app: ") },
+                                    { label: qsTr("Game"), prompt: qsTr("Make a browser game for Game Vibes: ") },
+                                    { label: qsTr("Review project"), prompt: qsTr("Review this project and suggest what to fix or improve.") }
+                                ]
+                                delegate: Chip {
+                                    required property var modelData
+                                    text: modelData.label
+                                    enabled: backend.agentAvailable
+                                    onClicked: {
+                                        messageField.text = modelData.prompt
+                                        messageField.forceActiveFocus()
+                                        messageField.cursorPosition = messageField.length
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 RowLayout {
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.fillWidth: true
-                    Layout.maximumWidth: win.columnWidth
+                    id: statusRow
+                    anchors.bottom: parent.bottom
+                    width: Math.min(parent.width, win.columnWidth)
+                    x: Math.round((parent.width - width) / 2)
                     spacing: 12
 
                     Rectangle {
@@ -540,6 +654,26 @@ ApplicationWindow {
                 tertiary: win.tertiary
             }
         }
+
+        // With the sidebar hidden, the way to bring it back.
+        IconButton {
+            objectName: "sidebarOpen"
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.margins: 8
+            opacity: sidebarHost.shown ? 0 : 1
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: 200 } }
+            rows: win.sidebarIcon
+            color: win.secondary
+            Accessible.name: qsTr("Show the sidebar")
+            ToolTip.visible: hovered
+            ToolTip.text: qsTr("Show the sidebar (Ctrl+B)")
+            ToolTip.delay: 600
+            onClicked: backend.sidebarOpen = true
+        }
+
+        NumberAnimation { id: pageFade; target: pages; property: "opacity"; from: 0; to: 1; duration: 180 }
             }
         }
     }
@@ -566,6 +700,7 @@ ApplicationWindow {
             Label { text: qsTr("Esc  Stop the answer"); font.weight: Font.Normal }
             Label { text: qsTr("Ctrl+Enter  Run what was built"); font.weight: Font.Normal }
             Label { text: qsTr("Ctrl+,  Settings"); font.weight: Font.Normal }
+            Label { text: qsTr("Ctrl+B  Show or hide the sidebar"); font.weight: Font.Normal }
             Label { text: qsTr("Ctrl+L  Change the workspace"); font.weight: Font.Normal }
             Label { text: qsTr("Ctrl+E  Allow or block file edits"); font.weight: Font.Normal }
             Label { text: qsTr("Ctrl+M  Choose the model"); font.weight: Font.Normal }

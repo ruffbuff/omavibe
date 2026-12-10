@@ -322,6 +322,7 @@ private slots:
         QVERIFY(write(dir.filePath("omarchy-default-agent"), "#!/bin/sh\nprintf 'claude\\n'\n"));
         QVERIFY(write(dir.filePath("claude"),
                       "#!/bin/sh\n"
+                      "echo '{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-opus-5-6[1m]\"}'\n"
                       "echo '{\"type\":\"stream_event\",\"event\":{\"type\":\"content_block_start\",\"content_block\":{\"type\":\"text\"}}}'\n"
                       "echo '{\"type\":\"stream_event\",\"event\":{\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"Hel\"}}}'\n"
                       "echo '{\"type\":\"stream_event\",\"event\":{\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"lo\"}}}'\n"
@@ -354,6 +355,8 @@ private slots:
             }
             QCOMPARE(answers, 1);
             QCOMPARE(images, 1);
+            // Claude said which model it was, and the button says so.
+            QCOMPARE(backend.modelName(), QString("Opus 5.6"));
             QVERIFY(QFile::exists(image));
             QVERIFY(image.startsWith(m_data.path()));
         }
@@ -626,6 +629,31 @@ private slots:
         // Doing it again, or with nothing to move, changes nothing.
         Migration::fromOmachat(config, data);
         QVERIFY(QFile::exists(data + "/omavibe/history/a.json"));
+    }
+
+    void modelNamesAreTheRealOnes() {
+        QCOMPARE(Backend::prettyModelId("claude-sonnet-5-5"), QString("Sonnet 5.5"));
+        QCOMPARE(Backend::prettyModelId("claude-opus-5-5[1m]"), QString("Opus 5.5"));
+        QCOMPARE(Backend::prettyModelId("claude-opus-4-1-20250805"), QString("Opus 4.1"));
+        QCOMPARE(Backend::prettyModelId("claude-fable-5-2"), QString("Fable 5.2"));
+    }
+
+    void sidebarIsRememberedAndKeptInRange() {
+        {
+            Backend backend;
+            QVERIFY(backend.sidebarOpen());
+            QCOMPARE(backend.sidebarWidth(), 236);
+            backend.setSidebarWidth(300);
+            backend.setSidebarWidth(5000);
+            QCOMPARE(backend.sidebarWidth(), 420);
+            backend.setSidebarWidth(10);
+            QCOMPARE(backend.sidebarWidth(), 180);
+            backend.setSidebarWidth(300);
+            backend.setSidebarOpen(false);
+        }
+        Backend again;
+        QVERIFY(!again.sidebarOpen());
+        QCOMPARE(again.sidebarWidth(), 300);
     }
 
     void themeFallsBack() {
@@ -928,8 +956,10 @@ private slots:
         QTRY_VERIFY(bar && bar->property("visible").toBool());
         auto *launch = window->findChild<QObject *>("launchButton");
         QVERIFY(launch && launch->property("text").toString().contains("Tally"));
-        if (const QString shot = qEnvironmentVariable("OMAVIBE_TEST_SHOT"); !shot.isEmpty())
+        if (const QString shot = qEnvironmentVariable("OMAVIBE_TEST_SHOT"); !shot.isEmpty()) {
+            QTest::qWait(700); // the composer slides down and the greeting fades
             window->grabWindow().save(shot);
+        }
 
         // The settings hold the workspace: Ctrl+, opens them, Esc goes back.
         QTest::keyClick(window, Qt::Key_Comma, Qt::ControlModifier);

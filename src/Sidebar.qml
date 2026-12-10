@@ -11,6 +11,7 @@ Rectangle {
     signal newConversation()
     signal conversationOpened()
     signal settingsOpened()
+    signal hideRequested()
 
     color: theme.tint(theme.foreground, 0.04)
 
@@ -35,14 +36,29 @@ Rectangle {
         anchors.rightMargin: 11
         spacing: 8
 
-        Label {
-            Layout.leftMargin: 4
-            Layout.topMargin: 2
-            text: qsTr("Omavibe")
-            font.family: theme.monoFamily
-            font.weight: Font.DemiBold
-            font.pixelSize: theme.textSize + 2
-            font.letterSpacing: -0.3
+        RowLayout {
+            Layout.fillWidth: true
+            Label {
+                Layout.leftMargin: 4
+                Layout.fillWidth: true
+                text: qsTr("Omavibe")
+                font.family: theme.monoFamily
+                font.weight: Font.DemiBold
+                font.pixelSize: theme.textSize + 2
+                font.letterSpacing: -0.3
+                elide: Text.ElideRight
+            }
+            IconButton {
+                objectName: "sidebarHide"
+                rows: ["#########", "#.#.....#", "#.#.....#", "#.#.....#", "#.#.....#", "#########"]
+                color: Qt.alpha(theme.foreground, 0.6)
+                margin: 6
+                Accessible.name: qsTr("Hide the sidebar")
+                ToolTip.visible: hovered
+                ToolTip.text: qsTr("Hide the sidebar (Ctrl+B)")
+                ToolTip.delay: 600
+                onClicked: root.hideRequested()
+            }
         }
 
         ActionButton {

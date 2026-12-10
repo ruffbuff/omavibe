@@ -12,6 +12,11 @@ Item {
     implicitWidth: chip.implicitWidth
     implicitHeight: chip.implicitHeight
 
+    readonly property var sparkRows: ["....#....", ".#..#..#.", "..#.#.#..", "...###...", "#########",
+                                       "...###...", "..#.#.#..", ".#..#..#.", "....#...."]
+    readonly property var bloomRows: ["...###...", ".##...##.", ".#..#..#.", "#..###..#", "#...#...#",
+                                       "#..###..#", ".#..#..#.", ".##...##.", "...###..."]
+
     function open() { if (chip.enabled) popup.open() }
     function effortName(id) {
         switch (id) {
@@ -30,6 +35,10 @@ Item {
         objectName: "modelChip"
         chevron: true
         expanded: popup.opened
+        // The agent's mark, in pixels like the rest: Claude's spark, or a
+        // hexagonal bloom for Codex.
+        iconRows: backend.agent === "claude" ? root.sparkRows : backend.agent === "codex" ? root.bloomRows : []
+        iconColor: backend.agent === "claude" ? "#d97757" : theme.foreground
         enabled: !backend.busy && backend.agentAvailable
         text: backend.effort !== "" ? backend.modelName + " · " + root.effortName(backend.effort)
                                     : backend.modelName

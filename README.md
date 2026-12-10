@@ -12,8 +12,9 @@ It follows Omarchy as the apps of Omarchy do: its theme, language, window roundi
 - **Briefs it up front.** `src/knowledge/omarchy.md`, compiled into the binary, teaches the agent how a native app, a web app and a game are built for Omarchy. Claude gets it as a system prompt, Codex as the start of the prompt.
 - **Shows the work.** Claude's answer appears as it is written. Each step (reading, editing, running a command) is a quiet line in the chat, the current one next to a spinner and a timer, and a desktop notification says when a long answer is ready. Screenshots the agent takes of what it built (`omarchy agent look`) appear in the chat, and open full size on a click. Answers are Markdown, with fenced code in its own block with a Copy button.
 - **Runs the result.** When the agent builds something, a button starts it: a native app is launched, a web app is installed and opened (its `install.sh`), a game is played in Game Vibes.
-- **Keeps your conversations.** The sidebar lists them (`~/.local/share/omavibe/history`): click to carry on, hover to rename (also F2 or a double click) or delete. Settings is in the sidebar too.
-- **Picks the model.** Which model and how hard it thinks, remembered per agent: Claude's `fable`, `opus`, `sonnet`, `haiku`; for Codex whatever its own model list offers.
+- **Keeps your conversations.** The sidebar lists them (`~/.local/share/omavibe/history`): click to carry on, hover to rename (also F2 or a double click) or delete. Settings is in the sidebar too. Drag the sidebar's edge to resize it (double click resets), Ctrl+B hides or shows it; both are remembered.
+- **Starts simply.** Until you send something there is a line of text and the composer, with a few starting points under it (they fill in the message and wait for you to finish and send it); once you send, the composer slides to the bottom.
+- **Picks the model.** Which model and how hard it thinks, remembered per agent, with the model's real name and the agent's mark in pixels (Claude reports which model it ran, so "Sonnet 5.5" is what it says, not a guess): Claude's `fable`, `opus`, `sonnet`, `haiku`; for Codex whatever its own model list offers.
 - **An ASCII background**, drawn in code in the theme's colors at the window's size: a moon over a meadow, a vortex, code rain or waves, chosen in Settings. It moves only while the window is in front, and can be set to move only while the agent works.
 
 ## Shortcuts
@@ -25,6 +26,7 @@ It follows Omarchy as the apps of Omarchy do: its theme, language, window roundi
 | Ctrl+N | New conversation |
 | F2 | Rename the conversation |
 | Ctrl+, | Settings |
+| Ctrl+B | Show or hide the sidebar |
 | Ctrl+L | Change the workspace |
 | Ctrl+E | Allow or block file edits |
 | Ctrl+M | Choose the model |
