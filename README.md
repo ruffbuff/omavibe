@@ -42,6 +42,8 @@ It follows Omarchy as the apps of Omarchy do: its theme, language, window roundi
 
 How much time, money and tokens a task takes through plain `claude` and through Omavibe, and what comes back: [docs/benchmark.md](docs/benchmark.md). It is a handful of runs, with the script to repeat it (`bench/run.sh`).
 
+[![A calculator web app from plain claude and from Omavibe](docs/benchmark/web-calculator.png)](docs/benchmark.md)
+
 ## Build and test
 
 Qt 6 (base, declarative, quick controls, D-Bus), CMake and a C++17 compiler; Omarchy has them.

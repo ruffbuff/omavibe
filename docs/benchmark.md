@@ -46,6 +46,13 @@ a speed comparison between equals.
 
 The page check was added after the first three Omavibe runs; those passed the files check only.
 
+![The calculator web app from plain claude and from Omavibe, in a dark and a light desktop](benchmark/web-calculator.png)
+
+Both are good-looking calculators. What differs is that the Omavibe one follows the desktop's
+light or dark setting and the plain one stays dark, and that only the Omavibe one can be
+installed as an Omarchy web app. (Shown: the first plain run and the second Omavibe run, taken
+by position, not for how they look.)
+
 ## Task 2: a native calculator app
 
 Prompt: `/omarchy-make-app Make a simple calculator app. Name it calc.` (plain), and the same
@@ -67,6 +74,14 @@ Two of four plain `claude` runs got nowhere: headless Claude Code refused the sk
 `scaffold` command (the skill folder is a symlink, and the compound commands need approval
 nobody can give). In an interactive session a person would approve them. They are not in the
 table, and they are the reason it has only two plain runs.
+
+![The native calculator from plain claude and from Omavibe, in a dark and a light theme](benchmark/native-calculator.png)
+
+Shown: the finished plain run and the first Omavibe run of the first set, taken by position,
+not for how they look. In this Omavibe run the keypad sits small in the middle of the window
+while the plain one fills it; the checks do not measure that, and a person would ask for it to be
+fixed. Both follow the Omarchy theme, light and dark. Screenshots are `omarchy agent look` of
+the built app.
 
 The two sets of Omavibe runs differ by one change (the agent may read its own output through
 `tail` and `grep`, and read the skills); the second set was *slower*, which is noise.
