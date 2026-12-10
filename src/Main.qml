@@ -80,27 +80,18 @@ ApplicationWindow {
         return m + ":" + (s < 10 ? "0" : "") + s
     }
 
-    // The ASCII video behind the chat. Only loaded when one is chosen, and
-    // a moment after the window is up: Qt Multimedia takes a few hundred
-    // milliseconds to start, and the window should not wait for it. It fades
-    // in once its first frame is ready and plays while the agent works.
-    property bool backdropAllowed: false
-    Timer { interval: 30; running: true; onTriggered: win.backdropAllowed = true }
+    // The ASCII picture behind the chat. It is drawn in code, so it costs
+    // nothing to start, and it moves only while the window is in front: always,
+    // or just while the agent works, as chosen in the settings.
     Loader {
-        id: backdrop
         anchors.fill: parent
-        active: win.backdropAllowed && backgrounds.currentUrl !== ""
-        property bool videoReady: false
-        opacity: videoReady ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 600 } }
-        sourceComponent: BackgroundVideo {
-            source: backgrounds.currentUrl
-            playing: win.active && (backgrounds.always || backend.busy)
-            matchTheme: backgrounds.matchTheme
+        active: backgrounds.current !== ""
+        sourceComponent: BackgroundAscii {
+            scene: backgrounds.current
+            running: win.active && (backgrounds.always || backend.busy)
             // More of the window's color when there is something to read.
-            veilCenter: transcript.count > 0 || win.page === 1 ? 0.94 : 0.72
-            veilEdge: transcript.count > 0 || win.page === 1 ? 0.78 : 0.45
-            onReadyChanged: backdrop.videoReady = ready
+            veilCenter: transcript.count > 0 || win.page === 1 ? 0.9 : 0.3
+            veilEdge: transcript.count > 0 || win.page === 1 ? 0.7 : 0.1
         }
     }
 

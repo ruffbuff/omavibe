@@ -7,7 +7,7 @@
         <file alias="ActionButton.qml">ActionButton.qml</file>
         <file alias="QuietButton.qml">QuietButton.qml</file>
         <file alias="IconButton.qml">IconButton.qml</file>
-        <file alias="BackgroundVideo.qml">BackgroundVideo.qml</file>
+        <file alias="BackgroundAscii.qml">BackgroundAscii.qml</file>
         <file alias="PixelIcon.qml">PixelIcon.qml</file>
         <file alias="Chip.qml">Chip.qml</file>
         <file alias="ModelPicker.qml">ModelPicker.qml</file>

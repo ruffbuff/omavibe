@@ -10,7 +10,7 @@ Omachat is a small Omarchy-native chat window for the coding agent already conne
 - Answers are shown as Markdown with spaced paragraphs and lists, and fenced code in its own block with a Copy button.
 - When the agent builds something, a button starts it: it runs a native app, installs and opens a web app (running its `install.sh`), or plays a game in Game Vibes.
 - The workspace is chosen in Settings, through the desktop's folder chooser, and remembered.
-- A looping ASCII background behind the chat (a moon over a meadow, a vortex), chosen in Settings. It is loaded a moment after the window appears and plays all the time (turn off "Keep moving" in Settings to have it move only while the agent works), and is veiled with the theme's own background so text reads on dark and light themes. Any `.mp4` put in `share/backgrounds/` is offered too.
+- An animated ASCII background behind the chat (a moon over a meadow, a vortex), chosen in Settings. It is drawn in code in the theme's own colors, at the window's size, so the glyphs are always crisp, and it is veiled with the theme's background so text reads on dark and light themes. It moves all the time (turn off "Keep moving" in Settings to have it move only while the agent works) and holds still when the window is not in front.
 - Shows what the agent is doing: each step (reading, editing, running a command) as a quiet line in the chat, the current one next to a spinner and a timer, and a desktop notification when a long answer is ready while the window is in the background.
 - With "Can edit files" on, Claude may also run a short allowlist of commands (scaffold, cmake, `bin/build`, `bin/test`, `omarchy agent look`, git).
 - Runs `codex exec --json` in the selected project directory.
@@ -45,4 +45,4 @@ The package will eventually live in `omacom/omarchy-pkgs`; this repository inten
 
 ## Credits
 
-The ASCII loops were rendered with [living-ascii](https://github.com/yusen-dev/living-ascii) by yusen-dev (MIT) from original artwork; see `scripts/backgrounds/`.
+The ASCII look is inspired by [living-ascii](https://github.com/yusen-dev/living-ascii) by yusen-dev (MIT); the pictures here are drawn by `src/asciifield.cpp`.

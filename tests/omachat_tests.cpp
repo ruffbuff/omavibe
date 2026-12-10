@@ -17,6 +17,7 @@
 #include <QtTest>
 
 #include "backend.h"
+#include "asciifield.h"
 #include "backgrounds.h"
 #include "markdown.h"
 #include "theme.h"
@@ -458,40 +459,46 @@ private slots:
         qputenv("PATH", oldPath);
     }
 
-    void backgroundsAreFoundChosenAndRemembered() {
-        QTemporaryDir dir;
-        QVERIFY(write(dir.filePath("moon.mp4"), "x"));
-        QVERIFY(write(dir.filePath("vortex.mp4"), "x"));
-        QVERIFY(write(dir.filePath("notes.txt"), "x"));
+    void backgroundsAreChosenAndRemembered() {
         {
-            Backgrounds backgrounds(dir.path());
+            Backgrounds backgrounds;
             QCOMPARE(backgrounds.entries().size(), 2);
-            // Out of the box the first one is shown.
+            // Out of the box the first one is shown, and moves.
             QCOMPARE(backgrounds.current(), QString("moon"));
-            QVERIFY(backgrounds.currentUrl().endsWith("moon.mp4"));
+            QVERIFY(backgrounds.always());
             backgrounds.setCurrent("nonsense");
             QCOMPARE(backgrounds.current(), QString("moon"));
-            // Moving, and recoloured with the theme, unless told otherwise.
-            QVERIFY(backgrounds.always());
-            QVERIFY(backgrounds.matchTheme());
-            backgrounds.setMatchTheme(false);
             backgrounds.setCurrent("vortex");
             backgrounds.setAlways(false);
         }
         {
-            Backgrounds again(dir.path());
+            Backgrounds again;
             QCOMPARE(again.current(), QString("vortex"));
             QVERIFY(!again.always());
-            QVERIFY(!again.matchTheme());
             // Choosing none is remembered as none, not as "never chose".
             again.setCurrent("");
         }
-        Backgrounds third(dir.path());
-        QVERIFY(third.current().isEmpty());
-        QVERIFY(third.currentUrl().isEmpty());
-        // No folder, no entries, nothing to show.
-        QTemporaryDir empty;
-        QVERIFY(Backgrounds(empty.path()).entries().isEmpty());
+        QVERIFY(Backgrounds().current().isEmpty());
+    }
+
+    void asciiScenesDrawSomethingThatMoves() {
+        for (const QString scene : {"moon", "vortex"}) {
+            int glyphs = 0, changed = 0;
+            for (int row = 0; row < 40; ++row) {
+                for (int column = 0; column < 70; ++column) {
+                    const double x = column / 40.0, y = row / 40.0;
+                    const auto now = AsciiField::sample(scene, x, y, 1.75, 0);
+                    const auto later = AsciiField::sample(scene, x, y, 1.75, 2.5);
+                    QVERIFY(now.level >= 0 && now.level <= 1);
+                    QVERIFY(now.glyph >= ' ' && now.glyph < 127);
+                    glyphs += now.glyph != ' ';
+                    changed += now.glyph != later.glyph;
+                }
+            }
+            QVERIFY2(glyphs > 300, qPrintable(scene));
+            QVERIFY2(changed > 20, qPrintable(scene));
+        }
+        QCOMPARE(AsciiField::sample("none", 0.5, 0.5, 1.5, 0).glyph, ' ');
     }
 
     void themeFallsBack() {
@@ -725,8 +732,8 @@ private slots:
         // Outlives the engine: QML runs delayed calls into it while it is torn down.
         Markdown markdown;
         // No videos in the test, so Qt Multimedia is never started.
-        QTemporaryDir noBackgrounds;
-        Backgrounds backgrounds(noBackgrounds.path());
+        AsciiField::registerType();
+        Backgrounds backgrounds;
 
         QQmlApplicationEngine engine;
         QStringList warnings;

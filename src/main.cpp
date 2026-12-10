@@ -10,6 +10,7 @@
 #include <QTimer>
 #include <QUrl>
 
+#include "asciifield.h"
 #include "backend.h"
 #include "backgrounds.h"
 #include "markdown.h"
@@ -34,6 +35,7 @@ int main(int argc, char *argv[]) {
     Translator translator;
     app.installTranslator(&translator);
 
+    AsciiField::registerType();
     Theme theme;
     Backend backend;
     Markdown markdown;
