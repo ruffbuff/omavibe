@@ -21,7 +21,7 @@ Backend::Backend(QObject *parent)
     connect(&m_process, &QProcess::readyReadStandardError, this, &Backend::readError);
     connect(&m_process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
         if (error == QProcess::FailedToStart)
-            setStatus(tr("Could not start Codex: %1").arg(m_process.errorString()));
+            setStatus(tr("Could not start %1: %2").arg(agentName(), m_process.errorString()));
     });
     connect(&m_process, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this, &Backend::processFinished);
     connect(&m_process, &QProcess::stateChanged, this, [this] { emit busyChanged(); });
@@ -49,6 +49,17 @@ void Backend::setProjectPath(const QString &path) {
     setStatus(tr("Project ready"));
 }
 
+void Backend::setCanEdit(bool canEdit) {
+    if (canEdit == m_canEdit)
+        return;
+    m_canEdit = canEdit;
+    emit canEditChanged();
+}
+
+QString Backend::agentName() const {
+    return m_agent == "claude" ? QStringLiteral("Claude") : QStringLiteral("Codex");
+}
+
 void Backend::refreshAgent() {
     if (m_agentProbe.state() != QProcess::NotRunning)
         return;
@@ -65,10 +76,10 @@ void Backend::agentProbeFinished(int exitCode, QProcess::ExitStatus exitStatus) 
         emit agentChanged();
     if (!available)
         setStatus(tr("Choose an agent in the Omarchy Agents panel"));
-    else if (m_agent != "codex")
-        setStatus(tr("Detected %1; this first version uses Codex").arg(m_agent));
+    else if (!agentAvailable())
+        setStatus(tr("Omachat supports Codex and Claude; Omarchy selected %1").arg(m_agent));
     else
-        setStatus(tr("Connected to Codex through Omarchy"));
+        setStatus(tr("Connected to %1 through Omarchy").arg(agentName()));
 }
 
 QString Backend::promptFor(const QString &message) const {
@@ -89,7 +100,7 @@ void Backend::sendMessage(const QString &message) {
         return;
     if (!agentAvailable()) {
         setStatus(m_agent.isEmpty() ? tr("No Omarchy agent is selected")
-                                    : tr("This first version supports Codex; Omarchy selected %1").arg(m_agent));
+                                    : tr("Omachat supports Codex and Claude; Omarchy selected %1").arg(m_agent));
         return;
     }
 
@@ -97,12 +108,19 @@ void Backend::sendMessage(const QString &message) {
     m_conversation << "User: " + trimmed;
     appendMessage("activity", tr("Working…"));
     m_activityMessage = true;
-    setStatus(tr("Thinking with Codex…"));
+    setStatus(tr("Thinking with %1…").arg(agentName()));
 
-    QStringList arguments {"exec", "--json", "--ephemeral", "--sandbox", "read-only", "--skip-git-repo-check",
-                           "--cd", m_projectPath, promptFor(trimmed)};
+    // Read-only by default; editing files is an explicit switch in the window.
     m_process.setWorkingDirectory(m_projectPath);
-    m_process.start("codex", arguments);
+    if (m_agent == "claude") {
+        m_process.start("claude", {"-p", promptFor(trimmed), "--output-format", "stream-json", "--verbose",
+                                   "--no-session-persistence", "--permission-mode",
+                                   m_canEdit ? "acceptEdits" : "plan"});
+    } else {
+        m_process.start("codex", {"exec", "--json", "--ephemeral", "--sandbox",
+                                  m_canEdit ? "workspace-write" : "read-only", "--skip-git-repo-check",
+                                  "--cd", m_projectPath, promptFor(trimmed)});
+    }
 }
 
 void Backend::clearConversation() {
@@ -155,6 +173,10 @@ void Backend::parseEventLine(const QByteArray &line) {
         return;
     }
     const QJsonObject event = document.object();
+    if (m_agent == "claude") {
+        parseClaudeEvent(event);
+        return;
+    }
     const QString type = event.value("type").toString();
     const QJsonObject item = event.value("item").toObject();
     QString text;
@@ -162,22 +184,53 @@ void Backend::parseEventLine(const QByteArray &line) {
         text = textFromAgentItem(item);
     if (text.isEmpty() && type == "message")
         text = event.value("text").toString();
-    if (!text.isEmpty()) {
-        if (m_activityMessage && !m_messages.isEmpty()) {
-            QVariantMap activity = m_messages.last().toMap();
-            activity["role"] = "assistant";
-            activity["text"] = text;
-            m_messages.last() = activity;
-            m_activityMessage = false;
-            emit messagesChanged();
-        } else if (!m_messages.isEmpty() && m_messages.last().toMap().value("role") == "assistant") {
-            QVariantMap last = m_messages.last().toMap();
-            last["text"] = last.value("text").toString() + text;
-            m_messages.last() = last;
-            emit messagesChanged();
-        } else {
-            appendMessage("assistant", text);
+    if (!text.isEmpty())
+        showAssistantText(text, {});
+}
+
+// The first text replaces the "Working…" line; later text continues the answer.
+void Backend::showAssistantText(const QString &text, const QString &separator) {
+    if (m_activityMessage && !m_messages.isEmpty()) {
+        QVariantMap activity = m_messages.last().toMap();
+        activity["role"] = "assistant";
+        activity["text"] = text;
+        m_messages.last() = activity;
+        m_activityMessage = false;
+        emit messagesChanged();
+    } else if (!m_messages.isEmpty() && m_messages.last().toMap().value("role") == "assistant") {
+        QVariantMap last = m_messages.last().toMap();
+        last["text"] = last.value("text").toString() + separator + text;
+        m_messages.last() = last;
+        emit messagesChanged();
+    } else {
+        appendMessage("assistant", text);
+    }
+}
+
+void Backend::failActivity(const QString &text) {
+    if (!m_activityMessage || m_messages.isEmpty())
+        return;
+    QVariantMap activity = m_messages.last().toMap();
+    activity["role"] = "error";
+    activity["text"] = text;
+    m_messages.last() = activity;
+    m_activityMessage = false;
+    emit messagesChanged();
+}
+
+// Claude Code's stream-json: "assistant" events carry text and tool_use blocks,
+// and a final "result" event says whether the run failed.
+void Backend::parseClaudeEvent(const QJsonObject &event) {
+    const QString type = event.value("type").toString();
+    if (type == "assistant") {
+        for (const QJsonValue &block : event.value("message").toObject().value("content").toArray()) {
+            const QJsonObject object = block.toObject();
+            const QString blockType = object.value("type").toString();
+            if (blockType == "text" && !object.value("text").toString().trimmed().isEmpty())
+                showAssistantText(object.value("text").toString(), "\n\n");
         }
+    } else if (type == "result" && event.value("is_error").toBool()) {
+        failActivity(event.value("result").toString(tr("%1 finished with an error (%2)").arg(agentName()).arg(1)));
     }
 }
 
@@ -196,17 +249,10 @@ void Backend::readOutput() {
 
 void Backend::readError() {
     const QString error = QString::fromLocal8Bit(m_process.readAllStandardError()).trimmed();
-    if (!error.isEmpty()) {
-        setStatus(error.split('\n').constLast().trimmed());
-        if (m_activityMessage) {
-            QVariantMap activity = m_messages.last().toMap();
-            activity["role"] = "error";
-            activity["text"] = error;
-            m_messages.last() = activity;
-            m_activityMessage = false;
-            emit messagesChanged();
-        }
-    }
+    if (error.isEmpty())
+        return;
+    setStatus(error.split('\n').constLast().trimmed());
+    failActivity(error);
 }
 
 void Backend::processFinished(int exitCode, QProcess::ExitStatus exitStatus) {
@@ -216,25 +262,12 @@ void Backend::processFinished(int exitCode, QProcess::ExitStatus exitStatus) {
         m_stdoutBuffer.clear();
     }
     if (exitStatus != QProcess::NormalExit || exitCode != 0) {
-        if (m_activityMessage && !m_messages.isEmpty()) {
-            QVariantMap activity = m_messages.last().toMap();
-            activity["role"] = "error";
-            activity["text"] = tr("Codex finished with an error (%1)").arg(exitCode);
-            m_messages.last() = activity;
-            m_activityMessage = false;
-            emit messagesChanged();
-        }
-        setStatus(tr("Codex finished with an error (%1)").arg(exitCode));
+        const QString message = tr("%1 finished with an error (%2)").arg(agentName()).arg(exitCode);
+        failActivity(message);
+        setStatus(message);
         return;
     }
-    if (m_activityMessage && !m_messages.isEmpty()) {
-        QVariantMap activity = m_messages.last().toMap();
-        activity["role"] = "error";
-        activity["text"] = tr("Codex returned no message");
-        m_messages.last() = activity;
-        m_activityMessage = false;
-        emit messagesChanged();
-    }
+    failActivity(tr("%1 returned no message").arg(agentName()));
     if (!m_messages.isEmpty() && m_messages.last().toMap().value("role") == "assistant")
         m_conversation << "Assistant: " + m_messages.last().toMap().value("text").toString();
     setStatus(tr("Ready"));

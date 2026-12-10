@@ -28,6 +28,7 @@ ApplicationWindow {
 
     Shortcut { sequence: "Ctrl+Return"; enabled: !backend.busy; onActivated: send() }
     Shortcut { sequence: "Ctrl+L"; onActivated: projectField.forceActiveFocus() }
+    Shortcut { sequence: "Ctrl+E"; enabled: !backend.busy; onActivated: backend.canEdit = !backend.canEdit }
     Shortcut { sequence: "Ctrl+N"; enabled: !backend.busy; onActivated: backend.clearConversation() }
     Shortcut { sequence: "F1"; onActivated: help.opened ? help.close() : help.open() }
     Shortcut { sequence: "Ctrl+?"; onActivated: help.opened ? help.close() : help.open() }
@@ -159,6 +160,31 @@ ApplicationWindow {
                         background: Item {}
                         onAccepted: backend.projectPath = text
                         onEditingFinished: backend.projectPath = text
+                    }
+                    Rectangle {
+                        Layout.preferredWidth: editLabel.implicitWidth + 22
+                        Layout.preferredHeight: 30
+                        radius: 9
+                        color: backend.canEdit ? theme.accent : editMouse.containsMouse ? win.surfaceRaised : "transparent"
+                        border.color: backend.canEdit ? "transparent" : win.border
+                        Label {
+                            id: editLabel
+                            anchors.centerIn: parent
+                            text: backend.canEdit ? qsTr("Can edit files") : qsTr("Read-only")
+                            color: backend.canEdit ? theme.accentForeground : win.muted
+                            font.pixelSize: 12
+                            font.weight: Font.Normal
+                        }
+                        MouseArea {
+                            id: editMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            enabled: !backend.busy
+                            onClicked: backend.canEdit = !backend.canEdit
+                        }
+                        ToolTip.visible: editMouse.containsMouse
+                        ToolTip.text: qsTr("Let the agent change files in the workspace")
+                        ToolTip.delay: 500
                     }
                     Rectangle {
                         Layout.preferredWidth: useFolderLabel.implicitWidth + 22
@@ -373,6 +399,7 @@ ApplicationWindow {
             Label { text: qsTr("Keyboard shortcuts"); font.bold: true; font.pixelSize: 20 }
             Label { text: qsTr("Ctrl+Return  Send message"); font.weight: Font.Normal }
             Label { text: qsTr("Ctrl+L  Focus project folder"); font.weight: Font.Normal }
+            Label { text: qsTr("Ctrl+E  Allow or block file edits"); font.weight: Font.Normal }
             Label { text: qsTr("Ctrl+N  Clear conversation"); font.weight: Font.Normal }
             Label { text: qsTr("F1 or Ctrl+?  Show this help"); font.weight: Font.Normal }
             Label { text: qsTr("Ctrl+Q  Quit"); font.weight: Font.Normal }

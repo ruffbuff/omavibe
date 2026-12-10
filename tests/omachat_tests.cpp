@@ -200,6 +200,43 @@ private slots:
         qputenv("PATH", oldPath);
     }
 
+    void backendTalksToClaudeAndPicksTheMode() {
+        QTemporaryDir dir;
+        const QString defaultAgent = dir.filePath("omarchy-default-agent");
+        const QString claude = dir.filePath("claude");
+        QVERIFY(write(defaultAgent, "#!/bin/sh\nprintf 'claude\\n'\n"));
+        // Echoes its arguments to a file, then answers in two text blocks.
+        QVERIFY(write(claude, "#!/bin/sh\necho \"$@\" > '" + dir.filePath("args").toUtf8()
+                                  + "'\necho '{\"type\":\"system\",\"subtype\":\"init\"}'\n"
+                                    "echo '{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"One\"},"
+                                    "{\"type\":\"tool_use\",\"name\":\"Write\"},{\"type\":\"text\",\"text\":\"Two\"}]}}'\n"
+                                    "echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"Two\"}'\n"));
+        QVERIFY(QFile::setPermissions(defaultAgent, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        QVERIFY(QFile::setPermissions(claude, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+
+        const QByteArray oldPath = qgetenv("PATH");
+        qputenv("PATH", dir.path().toLocal8Bit() + ":" + oldPath);
+        {
+            Backend backend;
+            QTRY_VERIFY_WITH_TIMEOUT(backend.agentAvailable(), 3000);
+            QVERIFY(!backend.canEdit());
+            backend.sendMessage("Plan it");
+            QTRY_VERIFY_WITH_TIMEOUT(!backend.busy(), 3000);
+            QCOMPARE(backend.messages().last().toMap().value("text").toString(), QString("One\n\nTwo"));
+            QFile args(dir.filePath("args"));
+            QVERIFY(args.open(QIODevice::ReadOnly));
+            QVERIFY(args.readAll().contains("--permission-mode plan"));
+            args.close();
+
+            backend.setCanEdit(true);
+            backend.sendMessage("Build it");
+            QTRY_VERIFY_WITH_TIMEOUT(!backend.busy(), 3000);
+            QVERIFY(args.open(QIODevice::ReadOnly));
+            QVERIFY(args.readAll().contains("--permission-mode acceptEdits"));
+        }
+        qputenv("PATH", oldPath);
+    }
+
     void themeFallsBack() {
         QTemporaryDir dir;
         Theme theme(dir.path());
@@ -235,7 +272,6 @@ private slots:
         const QString command = fakeHyprctl(hypr.path());
         QVERIFY(write(hypr.filePath("response.json"), "{\"int\":4}"));
         QLocalServer events;
-        events.setSocketOptions(QLocalServer::AbstractNamespaceOption);
         if (!events.listen("omachat-events-" + QUuid::createUuid().toString(QUuid::Id128)))
             QSKIP("The test environment does not permit a local event socket");
 
@@ -269,7 +305,6 @@ private slots:
 
         QVERIFY(write(hypr.filePath("response.json"), "{\"int\":8}"));
         QLocalServer events;
-        events.setSocketOptions(QLocalServer::AbstractNamespaceOption);
         if (!events.listen(socketName))
             QSKIP("The test environment does not permit a local event socket");
         QTRY_VERIFY_WITH_TIMEOUT(events.hasPendingConnections(), 5000);
