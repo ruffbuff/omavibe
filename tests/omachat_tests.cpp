@@ -10,6 +10,7 @@
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QRegularExpression>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QUuid>
 #include <QtTest>
@@ -233,6 +234,39 @@ private slots:
             QTRY_VERIFY_WITH_TIMEOUT(!backend.busy(), 3000);
             QVERIFY(args.open(QIODevice::ReadOnly));
             QVERIFY(args.readAll().contains("--permission-mode acceptEdits"));
+        }
+        qputenv("PATH", oldPath);
+    }
+
+    // Talks to the real agents on this machine, so it runs only on request:
+    // OMACHAT_LIVE=1 bin/test -V
+    void realAgentsAnswer_data() {
+        QTest::addColumn<QString>("agent");
+        QTest::newRow("codex") << "codex";
+        QTest::newRow("claude") << "claude";
+    }
+    void realAgentsAnswer() {
+        if (qEnvironmentVariableIsEmpty("OMACHAT_LIVE"))
+            QSKIP("Set OMACHAT_LIVE=1 to talk to the real agents");
+        QFETCH(QString, agent);
+        if (QStandardPaths::findExecutable(agent).isEmpty())
+            QSKIP("Agent is not installed");
+        QTemporaryDir dir;
+        QVERIFY(write(dir.filePath("omarchy-default-agent"), "#!/bin/sh\nprintf '" + agent.toUtf8() + "\\n'\n"));
+        QVERIFY(QFile::setPermissions(dir.filePath("omarchy-default-agent"),
+                                      QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        const QByteArray oldPath = qgetenv("PATH");
+        qputenv("PATH", dir.path().toLocal8Bit() + ":" + oldPath);
+        {
+            Backend backend;
+            QTRY_VERIFY_WITH_TIMEOUT(backend.agentAvailable(), 5000);
+            backend.setProjectPath(dir.path());
+            backend.sendMessage("Reply with exactly the word: pong");
+            QTRY_VERIFY_WITH_TIMEOUT(!backend.busy(), 120000);
+            const QVariantMap last = backend.messages().last().toMap();
+            QCOMPARE(last.value("role").toString(), QString("assistant"));
+            QVERIFY2(last.value("text").toString().contains("pong", Qt::CaseInsensitive),
+                     qPrintable(last.value("text").toString()));
         }
         qputenv("PATH", oldPath);
     }
@@ -476,6 +510,8 @@ private slots:
         for (const char c : QByteArray("Make an app"))
             QTest::keyClick(window, c);
         QTest::keyClick(window, Qt::Key_Return, Qt::ShiftModifier);
+        if (const QString shot = qEnvironmentVariable("OMACHAT_TEST_SHOT_TYPING"); !shot.isEmpty())
+            window->grabWindow().save(shot);
         QVERIFY(backend.messages().isEmpty());
         for (const char c : QByteArray("now"))
             QTest::keyClick(window, c);

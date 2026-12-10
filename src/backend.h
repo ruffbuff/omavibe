@@ -65,6 +65,7 @@ private:
     QString m_agent;
     QString m_projectPath;
     QString m_status;
+    QString m_stderr;
     QVariantList m_messages;
     QStringList m_conversation;
     QByteArray m_stdoutBuffer;

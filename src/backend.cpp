@@ -105,6 +105,7 @@ void Backend::sendMessage(const QString &message) {
     }
 
     m_stopped = false;
+    m_stderr.clear();
     appendMessage("user", trimmed);
     m_conversation << "User: " + trimmed;
     appendMessage("activity", tr("Working…"));
@@ -122,6 +123,9 @@ void Backend::sendMessage(const QString &message) {
                                   m_canEdit ? "workspace-write" : "read-only", "--skip-git-repo-check",
                                   "--cd", m_projectPath, promptFor(trimmed)});
     }
+    // The prompt is an argument. codex also reads stdin to its end, so a pipe
+    // that stays open would leave it waiting forever.
+    m_process.closeWriteChannel();
 }
 
 // Stops the answer in progress; what was said so far stays in the chat.
@@ -256,12 +260,13 @@ void Backend::readOutput() {
     }
 }
 
+// stderr is mostly warnings (codex prints some on every run), so it only
+// reaches the status line; a failed run shows its last words in processFinished.
 void Backend::readError() {
-    const QString error = QString::fromLocal8Bit(m_process.readAllStandardError()).trimmed();
-    if (error.isEmpty())
-        return;
-    setStatus(error.split('\n').constLast().trimmed());
-    failActivity(error);
+    m_stderr += QString::fromLocal8Bit(m_process.readAllStandardError());
+    const QString last = m_stderr.trimmed().split('\n').constLast().trimmed();
+    if (!last.isEmpty())
+        setStatus(last);
 }
 
 void Backend::processFinished(int exitCode, QProcess::ExitStatus exitStatus) {
@@ -282,7 +287,7 @@ void Backend::processFinished(int exitCode, QProcess::ExitStatus exitStatus) {
     }
     if (exitStatus != QProcess::NormalExit || exitCode != 0) {
         const QString message = tr("%1 finished with an error (%2)").arg(agentName()).arg(exitCode);
-        failActivity(message);
+        failActivity(m_stderr.trimmed().isEmpty() ? message : m_stderr.trimmed());
         setStatus(message);
         return;
     }

@@ -282,16 +282,25 @@ ApplicationWindow {
                     TextArea {
                         id: messageField
                         objectName: "messageField"
-                        placeholderText: backend.agentAvailable ? qsTr("Describe what you want to build…")
-                                                                : backend.status
-                        placeholderTextColor: win.secondary
+                        // No placeholderText: Material's floats it above typed
+                        // text. The hint below is ours and hides when typing.
                         wrapMode: TextEdit.Wrap
                         enabled: backend.agentAvailable
                         selectByMouse: true
                         color: theme.foreground
                         background: Item {}
                         padding: 4
+                        Accessible.name: qsTr("Describe what you want to build…")
                         Component.onCompleted: forceActiveFocus()
+                        Label {
+                            visible: messageField.text.length === 0 && messageField.preeditText.length === 0
+                            x: messageField.leftPadding
+                            y: messageField.topPadding
+                            width: messageField.width - messageField.leftPadding - messageField.rightPadding
+                            text: backend.agentAvailable ? qsTr("Describe what you want to build…") : backend.status
+                            color: win.secondary
+                            elide: Text.ElideRight
+                        }
                         // Enter sends; Shift+Enter starts a new line.
                         Keys.onReturnPressed: event => {
                             if (event.modifiers & Qt.ShiftModifier) {
@@ -318,8 +327,14 @@ ApplicationWindow {
                     text: backend.busy ? qsTr("Stop") : qsTr("Send")
                     Material.roundedScale: theme.radius
                     onClicked: backend.busy ? backend.stop() : win.send()
-                    // A highlighted Material button ignores Material.foreground,
-                    // so the caption is ours to keep it readable on any accent.
+                    // Material's highlighted button ignores Material.foreground
+                    // and its fill is unreliable under a custom window color, so
+                    // the fill and the caption are ours: readable on any accent.
+                    background: Rectangle {
+                        radius: theme.radius
+                        color: sendButton.enabled ? theme.accent : win.line
+                        opacity: sendButton.down ? 0.8 : 1
+                    }
                     contentItem: Label {
                         text: sendButton.text
                         horizontalAlignment: Text.AlignHCenter
