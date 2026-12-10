@@ -90,8 +90,8 @@ ApplicationWindow {
             scene: backgrounds.current
             running: win.active && (backgrounds.always || backend.busy)
             // More of the window's color when there is something to read.
-            veilCenter: transcript.count > 0 || win.page === 1 ? 0.9 : 0.3
-            veilEdge: transcript.count > 0 || win.page === 1 ? 0.7 : 0.1
+            veilCenter: transcript.count > 0 || win.page === 1 ? 0.92 : 0.68
+            veilEdge: transcript.count > 0 || win.page === 1 ? 0.75 : 0.15
         }
     }
 

@@ -251,7 +251,7 @@ void AsciiField::renderFrame(const QSize &pixels, qreal ratio) {
             // ones lean toward the text color, like light does.
             const double level = cell.level;
             QColor ink = QColor::fromRgb(mix(m_background, m_ink, 0.4 + 0.6 * level));
-            ink = QColor::fromRgb(mix(ink, m_highlight, ::smooth(0.8, 1.0, level) * 0.45));
+            ink = QColor::fromRgb(mix(ink, m_highlight, ::smooth(0.8, 1.0, level) * 0.2));
             const int ir = ink.red(), ig = ink.green(), ib = ink.blue();
             const int br = qRed(back), bg = qGreen(back), bb = qBlue(back);
             const int top = row * atlas.height, left = column * atlas.width;
