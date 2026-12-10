@@ -485,6 +485,16 @@ private slots:
         QVERIFY(theme.light());
     }
 
+    void themeTintsFromTheBackgroundTowardAColor() {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkpath("theme"));
+        QVERIFY(write(dir.filePath("theme/colors.toml"), "background = \"#000000\"\nforeground = \"#ffffff\"\n"));
+        Theme theme(dir.path());
+        QCOMPARE(theme.tint(QColor("#ffffff"), 0).name(), QString("#000000"));
+        QCOMPARE(theme.tint(QColor("#ffffff"), 1).name(), QString("#ffffff"));
+        QCOMPARE(theme.tint(QColor("#ffffff"), 0.5).name(), QString("#808080"));
+    }
+
     void themeAsksHyprlandAgainOnlyWhenItReloads() {
         // The fake Hyprland lives outside the theme directory, whose changes
         // the Theme also follows.

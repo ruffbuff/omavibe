@@ -1,20 +1,18 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Controls.Material
 
-// A fenced block of code: monospace on its own surface, with a Copy button.
+// A fenced block of code: monospace on a faint surface, with a Copy button
+// that appears quietly in the corner.
 Rectangle {
     id: root
     property string code: ""
     property string language: ""
     property int pixelSize: 12
-    property color surface: theme.background
-    property color line: theme.foreground
 
     implicitHeight: codeText.implicitHeight + 24
     radius: Math.min(4, theme.radius)
-    color: surface
-    border.color: line
+    color: theme.tint(theme.foreground, 0.05)
+    border.color: theme.tint(theme.foreground, 0.14)
 
     TextEdit {
         id: codeText
@@ -22,7 +20,7 @@ Rectangle {
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.margins: 12
-        anchors.rightMargin: 64
+        anchors.rightMargin: 68
         text: root.code
         readOnly: true
         selectByMouse: true
@@ -35,16 +33,14 @@ Rectangle {
         font.pixelSize: root.pixelSize - 1
     }
 
-    Button {
-        id: copyButton
+    QuietButton {
         anchors.top: parent.top
         anchors.right: parent.right
         anchors.margins: 4
-        flat: true
-        implicitHeight: 28
+        topPadding: 3
+        bottomPadding: 3
         text: copied.running ? qsTr("Copied") : qsTr("Copy")
         font.pixelSize: root.pixelSize - 1
-        Material.roundedScale: theme.radius
         onClicked: {
             codeText.selectAll()
             codeText.copy()

@@ -33,6 +33,10 @@ public:
     QColor background() const { return color("background"); }
     QColor foreground() const { return color("foreground"); }
     QVariantMap colors() const;
+    // The window's background with `amount` (0 to 1) of `color` mixed in: the
+    // one way every surface, hover, border and focus fill is made, so they all
+    // follow the theme, light or dark, as Omarchy's own apps do.
+    Q_INVOKABLE QColor tint(const QColor &color, qreal amount) const;
     bool light() const { return m_light; }
     int radius() const { return m_radius; }
     int textSize() const { return m_textSize; }

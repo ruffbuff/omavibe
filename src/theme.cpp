@@ -201,6 +201,13 @@ QVariantMap Theme::colors() const {
     return colors;
 }
 
+QColor Theme::tint(const QColor &color, qreal amount) const {
+    const QColor base = background();
+    auto mix = [amount](qreal from, qreal to) { return from + (to - from) * amount; };
+    return QColor::fromRgbF(mix(base.redF(), color.redF()), mix(base.greenF(), color.greenF()),
+                            mix(base.blueF(), color.blueF()));
+}
+
 // Black or white, whichever reads on the accent (WCAG relative luminance).
 QColor Theme::accentForeground() const {
     return luminance(accent()) > .179 ? QColor("black") : QColor("white");

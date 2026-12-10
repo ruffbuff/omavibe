@@ -4,8 +4,8 @@
         <file alias="knowledge/omarchy.md">knowledge/omarchy.md</file>
         <file alias="MessageText.qml">MessageText.qml</file>
         <file alias="CodeBlock.qml">CodeBlock.qml</file>
-        <file alias="AccentButton.qml">AccentButton.qml</file>
-        <file alias="OutlineButton.qml">OutlineButton.qml</file>
+        <file alias="ActionButton.qml">ActionButton.qml</file>
+        <file alias="QuietButton.qml">QuietButton.qml</file>
         <file alias="PixelIcon.qml">PixelIcon.qml</file>
         <file alias="Chip.qml">Chip.qml</file>
         <file alias="ModelPicker.qml">ModelPicker.qml</file>

@@ -1,13 +1,10 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Controls.Material
 import QtQuick.Layouts
 
 // Where the agent works and what it may do: set once, so not on the chat.
 Item {
     id: page
-    property color surface: theme.background
-    property color line: theme.foreground
     property color secondary: theme.foreground
     property color tertiary: theme.foreground
     signal back()
@@ -29,10 +26,8 @@ Item {
                 font.pixelSize: theme.textSize * 1.8
                 font.bold: true
             }
-            Button {
+            ActionButton {
                 text: qsTr("Back to chat")
-                flat: true
-                Material.roundedScale: theme.radius
                 onClicked: page.back()
             }
         }
@@ -62,14 +57,14 @@ Item {
                     topPadding: 8
                     bottomPadding: 8
                     background: Rectangle {
-                        radius: theme.radius
-                        color: page.surface
-                        border.color: folderField.activeFocus ? theme.accent : page.line
+                        radius: Math.min(4, theme.radius)
+                        color: theme.tint(theme.foreground, 0.04)
+                        border.color: folderField.activeFocus ? theme.accent : theme.tint(theme.foreground, 0.2)
                     }
                     onAccepted: backend.projectPath = text
                     onEditingFinished: backend.projectPath = text
                 }
-                OutlineButton {
+                ActionButton {
                     text: qsTr("Choose folder…")
                     enabled: !backend.busy
                     onClicked: backend.chooseFolder()
@@ -77,17 +72,20 @@ Item {
             }
         }
 
+        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: theme.tint(theme.foreground, 0.1) }
+
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
             Label { text: qsTr("Permissions"); font.bold: true }
-            Switch {
-                id: editSwitch
+            Chip {
+                id: editChip
                 objectName: "editSwitch"
                 text: qsTr("Can edit files")
-                checked: backend.canEdit
+                dot: true
+                active: backend.canEdit
                 enabled: !backend.busy
-                onToggled: backend.canEdit = checked
+                onClicked: backend.canEdit = !backend.canEdit
             }
             Label {
                 Layout.fillWidth: true
@@ -96,6 +94,8 @@ Item {
                 wrapMode: Text.Wrap
             }
         }
+
+        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: theme.tint(theme.foreground, 0.1) }
 
         ColumnLayout {
             Layout.fillWidth: true
@@ -110,7 +110,7 @@ Item {
                     color: page.secondary
                     wrapMode: Text.Wrap
                 }
-                OutlineButton {
+                ActionButton {
                     text: qsTr("Check again")
                     onClicked: backend.refreshAgent()
                 }

@@ -21,8 +21,10 @@ ApplicationWindow {
     Material.foreground: theme.foreground
 
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
-    readonly property color surface: theme.colors.lighter_background || theme.background
-    readonly property color line: theme.colors.selection || theme.foreground
+    // Surfaces and borders are the background with a little of the text color
+    // mixed in, as in Omarchy's own apps, so they suit every theme.
+    readonly property color surface: theme.tint(theme.foreground, 0.04)
+    readonly property color line: theme.tint(theme.foreground, 0.16)
     // Secondary and tertiary text are the foreground, softened, so they stay
     // readable on every theme (the palette's own "muted" is too faint on some).
     readonly property color secondary: Qt.alpha(theme.foreground, 0.72)
@@ -96,13 +98,11 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 32
                     Item { Layout.fillWidth: true }
-                    Button {
+                    QuietButton {
                         id: gearButton
                         objectName: "gearButton"
-                        flat: true
                         implicitWidth: 36
                         implicitHeight: 32
-                        Material.roundedScale: theme.radius
                         Accessible.name: qsTr("Settings")
                         onClicked: win.page = 1
                         ToolTip.visible: hovered
@@ -266,8 +266,6 @@ ApplicationWindow {
                                                 code: piece.modelData.code ? piece.modelData.text : ""
                                                 language: piece.modelData.language
                                                 pixelSize: win.chatSize
-                                                surface: win.surface
-                                                line: win.line
                                             }
                                         }
                                     }
@@ -316,20 +314,11 @@ ApplicationWindow {
                         Repeater {
                             model: [qsTr("Make a new Omarchy app"), qsTr("Make an Omarchy web app"),
                                     qsTr("Review this project")]
-                            delegate: Button {
-                                id: starter
+                            delegate: ActionButton {
                                 required property string modelData
                                 Layout.fillWidth: true
                                 text: modelData
-                                flat: true
                                 enabled: backend.agentAvailable
-                                Material.roundedScale: theme.radius
-                                background: Rectangle {
-                                    radius: theme.radius
-                                    color: starter.hovered || starter.visualFocus ? win.line : win.surface
-                                    border.color: starter.visualFocus ? theme.accent : win.line
-                                    opacity: starter.enabled ? 1 : 0.5
-                                }
                                 onClicked: { messageField.text = modelData; messageField.forceActiveFocus() }
                             }
                         }
@@ -360,14 +349,14 @@ ApplicationWindow {
                             font.bold: true
                             elide: Text.ElideRight
                         }
-                        OutlineButton {
+                        ActionButton {
                             text: qsTr("Show folder")
                             onClicked: backend.showArtifactFolder()
                         }
-                        AccentButton {
+                        ActionButton {
                             objectName: "launchButton"
+                            primary: true
                             text: backend.artifact.label !== undefined ? backend.artifact.label : ""
-                            idle: win.line
                             onClicked: backend.launchArtifact()
                             ToolTip.visible: hovered
                             ToolTip.text: qsTr("Ctrl+Enter")
@@ -445,7 +434,6 @@ ApplicationWindow {
                                 dot: true
                                 active: backend.canEdit
                                 enabled: !backend.busy
-                                line: win.line
                                 onClicked: backend.canEdit = !backend.canEdit
                                 ToolTip.visible: hovered
                                 ToolTip.text: qsTr("Let the agent change files in the workspace (Ctrl+E)")
@@ -453,28 +441,23 @@ ApplicationWindow {
                             }
                             ModelPicker {
                                 id: modelPicker
-                                surface: win.surface
-                                line: win.line
                                 secondary: win.secondary
                                 tertiary: win.tertiary
                             }
                             Item { Layout.fillWidth: true }
-                            Button {
+                            QuietButton {
                                 visible: transcript.count > 0
-                                flat: true
-                                implicitHeight: 28
                                 text: qsTr("Clear")
                                 enabled: !backend.busy
-                                Material.roundedScale: theme.radius
                                 onClicked: backend.clearConversation()
                                 ToolTip.visible: hovered
                                 ToolTip.text: qsTr("Clear conversation (Ctrl+N)")
                                 ToolTip.delay: 600
                             }
-                            AccentButton {
+                            ActionButton {
                                 id: sendButton
                                 objectName: "sendButton"
-                                idle: win.line
+                                primary: true
                                 enabled: backend.busy || (backend.agentAvailable && messageField.text.trim() !== "")
                                 text: backend.busy ? qsTr("Stop") : qsTr("Send")
                                 onClicked: backend.busy ? backend.stop() : win.send()
@@ -532,8 +515,6 @@ ApplicationWindow {
 
             SettingsPage {
                 id: settings
-                surface: win.surface
-                line: win.line
                 secondary: win.secondary
                 tertiary: win.tertiary
                 onBack: win.page = 0

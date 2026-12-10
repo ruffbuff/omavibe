@@ -1,29 +1,30 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Controls.Material
 
-// A small toggle or menu opener for the composer's bar. `dot` shows an
-// on/off square, `chevron` marks one that opens a list.
+// A small toggle or menu opener for the composer's bar. `dot` shows an on/off
+// square, `chevron` marks one that opens a list. `active` is the checked state:
+// the accent, faintly.
 Button {
     id: root
     property bool active: false
     property bool dot: false
     property bool chevron: false
-    property color line: theme.colors.selection || theme.foreground
 
-    flat: true
     implicitHeight: 28
     leftPadding: 10
     rightPadding: 10
-    topInset: 0
-    bottomInset: 0
-    Material.roundedScale: theme.radius
+    topPadding: 0
+    bottomPadding: 0
     font.pixelSize: theme.textSize
+    Keys.onReturnPressed: clicked()
+    Keys.onEnterPressed: clicked()
 
     background: Rectangle {
         radius: Math.min(4, theme.radius)
-        color: root.active ? Qt.alpha(theme.accent, 0.16) : root.hovered ? root.line : "transparent"
-        border.color: root.active || root.visualFocus ? theme.accent : root.line
+        color: root.active ? theme.tint(theme.accent, root.hovered ? 0.3 : 0.22)
+             : theme.tint(theme.foreground, root.down ? 0.12 : root.hovered ? 0.08 : 0)
+        border.color: root.visualFocus ? (theme.colors.bright_foreground || theme.foreground)
+                    : root.active ? theme.tint(theme.accent, 0.7) : theme.tint(theme.foreground, 0.2)
         opacity: root.enabled ? 1 : 0.5
     }
     contentItem: Row {

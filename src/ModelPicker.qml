@@ -1,14 +1,11 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Controls.Material
 import QtQuick.Layouts
 
 // Which model the agent uses, and how hard it thinks: a chip in the composer's
 // bar that opens a short list above it.
 Item {
     id: root
-    property color surface: theme.background
-    property color line: theme.foreground
     property color secondary: theme.foreground
     property color tertiary: theme.foreground
 
@@ -33,7 +30,6 @@ Item {
         objectName: "modelChip"
         chevron: true
         enabled: !backend.busy && backend.agentAvailable
-        line: root.line
         text: backend.effort !== "" ? backend.modelName + " · " + root.effortName(backend.effort)
                                     : backend.modelName
         onClicked: popup.open()
@@ -57,8 +53,8 @@ Item {
         }
         background: Rectangle {
             radius: theme.radius
-            color: root.surface
-            border.color: root.line
+            color: theme.background
+            border.color: theme.tint(theme.foreground, 0.16)
         }
 
         contentItem: ColumnLayout {
@@ -102,7 +98,8 @@ Item {
                     width: ListView.view.width
                     height: entryText.implicitHeight + 14
                     radius: Math.min(4, theme.radius)
-                    color: ListView.isCurrentItem || hover.hovered ? root.line : "transparent"
+                    color: ListView.isCurrentItem ? theme.tint(theme.foreground, 0.12)
+                         : hover.hovered ? theme.tint(theme.foreground, 0.08) : "transparent"
 
                     HoverHandler { id: hover }
                     TapHandler {
@@ -162,7 +159,6 @@ Item {
                         required property string modelData
                         text: root.effortName(modelData)
                         active: backend.effort === modelData
-                        line: root.line
                         onClicked: backend.effort = modelData
                     }
                 }
