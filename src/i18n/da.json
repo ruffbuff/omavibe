@@ -108,5 +108,12 @@
   "Review this project and suggest what to fix or improve.": "Gennemgå dette projekt og foreslå, hvad der kan rettes eller forbedres.",
   "Show the sidebar": "Vis sidebjælken",
   "Show the sidebar (Ctrl+B)": "Vis sidebjælken (Ctrl+B)",
-  "Web app": "Webapp"
+  "Web app": "Webapp",
+  "Ctrl+wheel, Ctrl+plus/minus, Super+plus/minus  Zoom; Ctrl+0 resets": "Ctrl+hjul, Ctrl+plus/minus, Super+plus/minus  Zoom; Ctrl+0 nulstiller",
+  "F11  Full screen": "F11  Fuld skærm",
+  "Next wallpaper": "Næste baggrundsbillede",
+  "Omarchy's themes are not available": "Omarchys temaer er ikke tilgængelige",
+  "Theme": "Tema",
+  "Theme and background": "Tema og baggrund",
+  "Ctrl+T  Theme and background": "Ctrl+T  Tema og baggrund"
 }

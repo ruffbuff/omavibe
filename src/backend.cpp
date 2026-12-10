@@ -38,6 +38,7 @@ Backend::Backend(QObject *parent)
     // where Omarchy apps live, rather than wherever the launcher started us.
     const QString saved = QSettings().value("workspace").toString();
     const QString work = QDir::homePath() + "/Work";
+    m_zoom = qBound(0.7, QSettings().value("zoom", 1.0).toDouble(), 1.8);
     m_sidebarOpen = QSettings().value("sidebar/open", true).toBool();
     m_sidebarWidth = qBound(180, QSettings().value("sidebar/width", 236).toInt(), 420);
     m_projectPath = QDir(saved).exists() && !saved.isEmpty() ? saved : QDir(work).exists() ? work : QDir::homePath();
@@ -69,6 +70,26 @@ Backend::Backend(QObject *parent)
     });
     connect(&m_process, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this, &Backend::processFinished);
     connect(&m_process, &QProcess::stateChanged, this, [this] { emit busyChanged(); });
+    // What `omarchy theme` reports, read when the theme menu opens.
+    connect(&m_themeList, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this, [this](int code, QProcess::ExitStatus) {
+        if (code != 0)
+            return;
+        m_themes.clear();
+        for (const QString &line : QString::fromUtf8(m_themeList.readAllStandardOutput()).split('\n', Qt::SkipEmptyParts))
+            m_themes << line.trimmed();
+        emit themesChanged();
+    });
+    connect(&m_themeCurrent, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this, [this](int code, QProcess::ExitStatus) {
+        if (code != 0)
+            return;
+        m_currentTheme = QString::fromUtf8(m_themeCurrent.readAllStandardOutput()).trimmed();
+        emit themesChanged();
+    });
+    connect(&m_themeSet, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this, [this](int code, QProcess::ExitStatus) {
+        if (code != 0)
+            setStatus(QString::fromLocal8Bit(m_themeSet.readAllStandardError()).trimmed().section('\n', -1));
+        refreshThemes();
+    });
     connect(&m_agentProbe, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this, &Backend::agentProbeFinished);
     refreshAgent();
 }
@@ -764,6 +785,42 @@ void Backend::learnModel(const QString &id) {
         emit modelsChanged();
         emit modelChanged();
     }
+}
+
+void Backend::setZoom(qreal zoom) {
+    zoom = qBound(0.7, qRound(zoom * 10) / 10.0, 1.8);
+    if (qFuzzyCompare(zoom, m_zoom))
+        return;
+    m_zoom = zoom;
+    QSettings().setValue("zoom", zoom);
+    emit zoomChanged();
+}
+
+void Backend::zoomBy(int steps) { setZoom(m_zoom + steps * 0.1); }
+void Backend::resetZoom() { setZoom(1.0); }
+
+void Backend::refreshThemes() {
+    if (QStandardPaths::findExecutable("omarchy").isEmpty())
+        return;
+    for (QProcess *process : {&m_themeList, &m_themeCurrent})
+        if (process->state() != QProcess::NotRunning)
+            return;
+    m_themeList.start("omarchy", {"theme", "list"});
+    m_themeCurrent.start("omarchy", {"theme", "current"});
+}
+
+// Omarchy changes the theme for the whole desktop; this window follows it like
+// every other app does.
+void Backend::setTheme(const QString &name) {
+    if (name.isEmpty() || m_themeSet.state() != QProcess::NotRunning)
+        return;
+    m_currentTheme = name;
+    emit themesChanged();
+    m_themeSet.start("omarchy", {"theme", "set", name});
+}
+
+void Backend::nextWallpaper() {
+    QProcess::startDetached("omarchy", {"theme", "bg", "next"});
 }
 
 void Backend::setSidebarOpen(bool open) {

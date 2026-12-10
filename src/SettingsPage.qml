@@ -86,6 +86,9 @@ Item {
                 Layout.fillWidth: true
                 spacing: 6
                 Chip {
+                    implicitHeight: 32
+                    leftPadding: 16
+                    rightPadding: 16
                     objectName: "backgroundOff"
                     text: qsTr("None")
                     active: backgrounds.current === ""
@@ -94,6 +97,9 @@ Item {
                 Repeater {
                     model: backgrounds.entries
                     delegate: Chip {
+                        implicitHeight: 32
+                        leftPadding: 16
+                        rightPadding: 16
                         required property var modelData
                         text: modelData.name
                         active: backgrounds.current === modelData.id
@@ -106,6 +112,9 @@ Item {
                 Layout.topMargin: 4
                 spacing: 6
                 Chip {
+                    implicitHeight: 32
+                    leftPadding: 16
+                    rightPadding: 16
                     text: qsTr("Keep moving")
                     dot: true
                     active: backgrounds.always
@@ -122,6 +131,9 @@ Item {
             spacing: 6
             Label { text: qsTr("Permissions"); font.family: theme.monoFamily; font.weight: Font.DemiBold }
             Chip {
+                implicitHeight: 32
+                leftPadding: 16
+                rightPadding: 16
                 id: editChip
                 objectName: "editSwitch"
                 text: qsTr("Can edit files")

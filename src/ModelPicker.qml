@@ -17,7 +17,16 @@ Item {
     readonly property var bloomRows: ["...###...", ".##...##.", ".#..#..#.", "#..###..#", "#...#...#",
                                        "#..###..#", ".#..#..#.", ".##...##.", "...###..."]
 
+    // The press that closes the popup (a press outside it) would otherwise be
+    // followed by the click that opens it again, so it took two tries.
+    property double closedAt: 0
     function open() { if (chip.enabled) popup.open() }
+    function toggle() {
+        if (popup.opened)
+            popup.close()
+        else if (Date.now() - closedAt > 250)
+            open()
+    }
     function effortName(id) {
         switch (id) {
         case "low": return qsTr("Low")
@@ -42,7 +51,7 @@ Item {
         enabled: !backend.busy && backend.agentAvailable
         text: backend.effort !== "" ? backend.modelName + " · " + root.effortName(backend.effort)
                                     : backend.modelName
-        onClicked: popup.open()
+        onClicked: root.toggle()
         Accessible.name: qsTr("Model")
         ToolTip.visible: hovered && !popup.opened
         ToolTip.text: qsTr("Choose the model (Ctrl+M)")
@@ -53,12 +62,13 @@ Item {
         id: popup
         objectName: "modelPopup"
         // Opens upward with its right edge under the chip's, so it stays inside the window.
-        x: root.width - width
-        y: -height - 6
-        width: 420
+        x: root.width - width / backend.zoom
+        y: -height / backend.zoom - 6
+        width: 420 * backend.zoom
         padding: 8
         focus: true
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        onClosed: root.closedAt = Date.now()
         onOpened: {
             list.currentIndex = Math.max(0, list.indexOf(backend.model))
             list.forceActiveFocus()
@@ -69,9 +79,7 @@ Item {
             border.color: theme.tint(theme.foreground, 0.16)
         }
 
-        contentItem: ColumnLayout {
-            LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
-            LayoutMirroring.childrenInherit: true
+        contentItem: ScaledColumn {
             spacing: 6
 
             Label {

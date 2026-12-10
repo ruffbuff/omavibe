@@ -27,6 +27,9 @@ It follows Omarchy as the apps of Omarchy do: its theme, language, window roundi
 | F2 | Rename the conversation |
 | Ctrl+, | Settings |
 | Ctrl+B | Show or hide the sidebar |
+| Ctrl+T | Theme and background menu |
+| Ctrl+wheel, Ctrl+plus/minus, Super+plus/minus | Zoom (Ctrl+0 resets) |
+| F11 | Full screen |
 | Ctrl+L | Change the workspace |
 | Ctrl+E | Allow or block file edits |
 | Ctrl+M | Choose the model |

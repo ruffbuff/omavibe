@@ -17,8 +17,8 @@ Button {
     property color iconColor: theme.foreground
 
     implicitHeight: 28
-    leftPadding: 10
-    rightPadding: 10
+    leftPadding: 12
+    rightPadding: 12
     topPadding: 0
     bottomPadding: 0
     font.pixelSize: theme.textSize

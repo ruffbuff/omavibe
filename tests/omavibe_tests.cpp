@@ -656,6 +656,54 @@ private slots:
         QCOMPARE(again.sidebarWidth(), 300);
     }
 
+    void zoomIsSteppedClampedAndRemembered() {
+        {
+            Backend backend;
+            QCOMPARE(backend.zoom(), 1.0);
+            backend.zoomBy(2);
+            QCOMPARE(backend.zoom(), 1.2);
+            backend.zoomBy(50);
+            QCOMPARE(backend.zoom(), 1.8);
+            backend.zoomBy(-50);
+            QCOMPARE(backend.zoom(), 0.7);
+            backend.zoomBy(3);
+            QCOMPARE(backend.zoom(), 1.0);
+            backend.zoomBy(-1);
+        }
+        Backend again;
+        QCOMPARE(again.zoom(), 0.9);
+        again.resetZoom();
+        QCOMPARE(again.zoom(), 1.0);
+    }
+
+    void themesComeFromOmarchy() {
+        QTemporaryDir dir;
+        QVERIFY(write(dir.filePath("omarchy"),
+                      "#!/bin/sh\n"
+                      "case \"$1 $2\" in\n"
+                      "  'theme list') printf 'Catppuccin\\nGruvbox\\n' ;;\n"
+                      "  'theme current') printf 'Gruvbox\\n' ;;\n"
+                      "  'theme set') printf '%s\\n' \"$3\" > '" + dir.filePath("set").toUtf8() + "' ;;\n"
+                      "esac\n"));
+        QVERIFY(QFile::setPermissions(dir.filePath("omarchy"), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        const QByteArray oldPath = qgetenv("PATH");
+        qputenv("PATH", dir.path().toLocal8Bit() + ":" + oldPath);
+        {
+            Backend backend;
+            QVERIFY(backend.themes().isEmpty());
+            backend.refreshThemes();
+            QTRY_COMPARE_WITH_TIMEOUT(backend.themes(), (QStringList{"Catppuccin", "Gruvbox"}), 3000);
+            QTRY_COMPARE_WITH_TIMEOUT(backend.currentTheme(), QString("Gruvbox"), 3000);
+            backend.setTheme("Catppuccin");
+            QCOMPARE(backend.currentTheme(), QString("Catppuccin"));
+            QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(dir.filePath("set")), 3000);
+            QFile set(dir.filePath("set"));
+            QVERIFY(set.open(QIODevice::ReadOnly));
+            QCOMPARE(set.readAll().trimmed(), QByteArray("Catppuccin"));
+        }
+        qputenv("PATH", oldPath);
+    }
+
     void themeFallsBack() {
         QTemporaryDir dir;
         Theme theme(dir.path());
@@ -919,6 +967,24 @@ private slots:
         QTRY_COMPARE(window->property("page").toInt(), 1);
         QTest::mouseClick(window, Qt::LeftButton, {}, settingsNav->mapToScene(QPointF(20, 10)).toPoint());
         QTRY_COMPARE(window->property("page").toInt(), 0);
+
+        // Clicking bare window takes the keyboard off the field.
+        auto *input = window->findChild<QQuickItem *>("messageField");
+        QVERIFY(input);
+        input->forceActiveFocus();
+        QTRY_VERIFY(input->hasActiveFocus());
+        QTest::mouseClick(window, Qt::LeftButton, {}, QPoint(window->width() - 30, window->height() / 2));
+        QTRY_VERIFY(!input->hasActiveFocus());
+        // Zoom with the keys, and full screen with F11.
+        QTest::keyClick(window, Qt::Key_Equal, Qt::ControlModifier);
+        QTRY_COMPARE(backend.zoom(), 1.1);
+        QTest::keyClick(window, Qt::Key_0, Qt::ControlModifier);
+        QTRY_COMPARE(backend.zoom(), 1.0);
+        QTest::keyClick(window, Qt::Key_F11);
+        QTRY_COMPARE(window->visibility(), QWindow::FullScreen);
+        QTest::keyClick(window, Qt::Key_F11);
+        QTRY_COMPARE(window->visibility(), QWindow::Windowed);
+        input->forceActiveFocus();
 
         auto *help = window->findChild<QObject *>("help");
         QTest::keyClick(window, Qt::Key_F1);

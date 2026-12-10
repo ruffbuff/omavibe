@@ -38,16 +38,17 @@ Rectangle {
 
         RowLayout {
             Layout.fillWidth: true
-            Label {
-                Layout.leftMargin: 4
-                Layout.fillWidth: true
-                text: qsTr("Omavibe")
-                font.family: theme.monoFamily
-                font.weight: Font.DemiBold
-                font.pixelSize: theme.textSize + 2
-                font.letterSpacing: -0.3
-                elide: Text.ElideRight
+            AppMark {
+                Layout.leftMargin: 6
+                Layout.alignment: Qt.AlignVCenter
+                pixel: 2
+                Accessible.name: qsTr("Omavibe")
+                HoverHandler { id: markHover }
+                ToolTip.visible: markHover.hovered
+                ToolTip.text: qsTr("Omavibe")
+                ToolTip.delay: 600
             }
+            Item { Layout.fillWidth: true }
             IconButton {
                 objectName: "sidebarHide"
                 rows: ["#########", "#.#.....#", "#.#.....#", "#.#.....#", "#.#.....#", "#########"]

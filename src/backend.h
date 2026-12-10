@@ -36,6 +36,11 @@ class Backend : public QObject {
     // Whether the sidebar is shown and how wide it is: remembered between runs.
     Q_PROPERTY(bool sidebarOpen READ sidebarOpen WRITE setSidebarOpen NOTIFY sidebarChanged)
     Q_PROPERTY(int sidebarWidth READ sidebarWidth WRITE setSidebarWidth NOTIFY sidebarChanged)
+    // The interface scale, 1 being the desktop's size; remembered.
+    Q_PROPERTY(qreal zoom READ zoom WRITE setZoom NOTIFY zoomChanged)
+    // The Omarchy themes on offer and the one in use (names as Omarchy lists them).
+    Q_PROPERTY(QStringList themes READ themes NOTIFY themesChanged)
+    Q_PROPERTY(QString currentTheme READ currentTheme NOTIFY themesChanged)
     Q_PROPERTY(QString liveText READ liveText NOTIFY liveTextChanged)
     // Earlier conversations, newest first: {id, title, updated, workspace}.
     Q_PROPERTY(QVariantList sessions READ sessions NOTIFY sessionsChanged)
@@ -61,6 +66,10 @@ public:
     QStringList efforts() const;
     QString effort() const { return m_effort; }
     QString liveText() const { return m_live; }
+    qreal zoom() const { return m_zoom; }
+    void setZoom(qreal zoom);
+    QStringList themes() const { return m_themes; }
+    QString currentTheme() const { return m_currentTheme; }
     bool sidebarOpen() const { return m_sidebarOpen; }
     int sidebarWidth() const { return m_sidebarWidth; }
     void setSidebarOpen(bool open);
@@ -88,6 +97,11 @@ public:
     Q_INVOKABLE void showArtifactFolder();
     Q_INVOKABLE void openSession(const QString &id);
     Q_INVOKABLE void deleteSession(const QString &id);
+    Q_INVOKABLE void zoomBy(int steps);
+    Q_INVOKABLE void resetZoom();
+    Q_INVOKABLE void refreshThemes();
+    Q_INVOKABLE void setTheme(const QString &name);
+    Q_INVOKABLE void nextWallpaper();
     Q_INVOKABLE void renameSession(const QString &id, const QString &title);
 
 signals:
@@ -104,6 +118,8 @@ signals:
     void liveTextChanged();
     void sessionsChanged();
     void sidebarChanged();
+    void zoomChanged();
+    void themesChanged();
 
 private slots:
     void readOutput();
@@ -165,6 +181,12 @@ private:
     QTimer m_liveTimer;
     QString m_sessionId;
     QString m_defaultName;
+    qreal m_zoom = 1.0;
+    QStringList m_themes;
+    QString m_currentTheme;
+    QProcess m_themeList;
+    QProcess m_themeCurrent;
+    QProcess m_themeSet;
     bool m_sidebarOpen = true;
     int m_sidebarWidth = 236;
     // A name the person gave the conversation; empty while it is named after its first message.

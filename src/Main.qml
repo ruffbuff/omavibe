@@ -7,7 +7,7 @@ ApplicationWindow {
     id: win
     width: 960
     height: 720
-    minimumWidth: 720
+    minimumWidth: 560
     minimumHeight: 440
     visible: true
     title: qsTr("Omavibe")
@@ -22,6 +22,8 @@ ApplicationWindow {
     Material.background: theme.background
     Material.foreground: theme.foreground
 
+    // The width the layout sees, which is the window's less the zoom.
+    readonly property real logicalWidth: width / backend.zoom
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
     // Surfaces and borders are the background with a little of the text color
     // mixed in, as in Omarchy's own apps, so they suit every theme.
@@ -46,6 +48,13 @@ ApplicationWindow {
     readonly property var sidebarIcon: ["#########", "#.#.....#", "#.#.....#", "#.#.....#", "#.#.....#", "#########"]
 
     Shortcut { sequence: "Ctrl+,"; onActivated: win.page = win.page === 0 ? 1 : 0 }
+    // Zoom as in Omarchy's other apps: Ctrl and the wheel (see main.cpp), Ctrl
+    // with plus, minus and 0, or Super with plus and minus. F11 fills the screen.
+    Shortcut { sequences: ["Ctrl+=", "Ctrl++", "Meta+=", "Meta++"]; onActivated: win.zoomed(1) }
+    Shortcut { sequences: ["Ctrl+-", "Meta+-"]; onActivated: win.zoomed(-1) }
+    Shortcut { sequences: ["Ctrl+0", "Meta+0"]; onActivated: { backend.resetZoom(); win.zoomed(0) } }
+    Shortcut { sequence: "F11"; onActivated: win.visibility = win.visibility === Window.FullScreen ? Window.Windowed : Window.FullScreen }
+    Shortcut { sequence: "Ctrl+T"; onActivated: themeMenu.toggle() }
     Shortcut { sequence: "Ctrl+B"; onActivated: backend.sidebarOpen = !backend.sidebarOpen }
     Shortcut { sequence: "Ctrl+L"; onActivated: { win.page = 1; settings.focusFolder() } }
     Shortcut { sequence: "Ctrl+E"; enabled: !backend.busy; onActivated: backend.canEdit = !backend.canEdit }
@@ -62,6 +71,12 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+?"; onActivated: help.opened ? help.close() : help.open() }
     Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
     Shortcut { sequence: "Ctrl+W"; onActivated: Qt.quit() }
+
+    function zoomed(steps) {
+        if (steps !== 0)
+            backend.zoomBy(steps)
+        zoomNote.show()
+    }
 
     function send() {
         if (messageField.text.trim() === "" || backend.busy || !backend.agentAvailable)
@@ -102,10 +117,26 @@ ApplicationWindow {
         }
     }
 
+    // Everything but the background picture is laid out at 1/zoom of the
+    // window's size and scaled up, so zooming changes size, not arrangement.
     Item {
-        anchors.fill: parent
+        id: scaled
+        width: win.width / backend.zoom
+        height: win.height / backend.zoom
+        scale: backend.zoom
+        transformOrigin: Item.TopLeft
         LayoutMirroring.enabled: win.rightToLeft
         LayoutMirroring.childrenInherit: true
+
+        // A tap on bare window takes the keyboard off the field that has it.
+        TapHandler {
+            onTapped: point => {
+                const held = win.activeFocusItem
+                if (held && held.contains(held.mapFromItem(null, point.scenePosition)))
+                    return
+                win.contentItem.forceActiveFocus(Qt.MouseFocusReason)
+            }
+        }
 
         RowLayout {
             anchors.fill: parent
@@ -116,7 +147,7 @@ ApplicationWindow {
                 id: sidebarHost
                 Layout.fillHeight: true
                 clip: true
-                readonly property bool shown: backend.sidebarOpen && win.width >= 640
+                readonly property bool shown: backend.sidebarOpen && win.logicalWidth >= 640
                 property bool dragging: false
                 Layout.preferredWidth: shown ? backend.sidebarWidth : 0
                 Behavior on Layout.preferredWidth {
@@ -212,7 +243,8 @@ ApplicationWindow {
                         width: Math.min(parent.width, win.columnWidth)
                         clip: true
                         spacing: 0
-                        topMargin: 8
+                        // Clear of the buttons in the window's corners.
+                        topMargin: 44
                         bottomMargin: 8
                         boundsBehavior: Flickable.StopAtBounds
                         model: backend.messages
@@ -655,6 +687,14 @@ ApplicationWindow {
             }
         }
 
+        // The theme and the background, in the corner.
+        ThemeMenu {
+            id: themeMenu
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: 8
+        }
+
         // With the sidebar hidden, the way to bring it back.
         IconButton {
             objectName: "sidebarOpen"
@@ -678,6 +718,24 @@ ApplicationWindow {
         }
     }
 
+    // The zoom level, shown for a moment when it changes.
+    Label {
+        id: zoomNote
+        function show() { opacity = 1; zoomHide.restart() }
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.margins: 16
+        text: Math.round(backend.zoom * 100) + "%"
+        font.family: theme.monoFamily
+        padding: 8
+        opacity: 0
+        visible: opacity > 0
+        color: theme.foreground
+        background: Rectangle { color: theme.tint(theme.foreground, 0.12); radius: Math.min(4, theme.radius); border.color: theme.tint(theme.foreground, 0.2) }
+        Behavior on opacity { NumberAnimation { duration: 250 } }
+        Timer { id: zoomHide; interval: 1200; onTriggered: zoomNote.opacity = 0 }
+    }
+
     Popup {
         id: help
         objectName: "help"
@@ -690,9 +748,7 @@ ApplicationWindow {
             border.color: win.line
             radius: theme.radius
         }
-        ColumnLayout {
-            LayoutMirroring.enabled: win.rightToLeft
-            LayoutMirroring.childrenInherit: true
+        ScaledColumn {
             spacing: 8
             Label { text: qsTr("Keyboard shortcuts"); font.family: theme.monoFamily; font.weight: Font.DemiBold; font.letterSpacing: -0.3; font.pixelSize: theme.textSize * 1.6; Layout.bottomMargin: 6 }
             Label { text: qsTr("Enter  Send message"); font.weight: Font.Normal }
@@ -701,6 +757,9 @@ ApplicationWindow {
             Label { text: qsTr("Ctrl+Enter  Run what was built"); font.weight: Font.Normal }
             Label { text: qsTr("Ctrl+,  Settings"); font.weight: Font.Normal }
             Label { text: qsTr("Ctrl+B  Show or hide the sidebar"); font.weight: Font.Normal }
+            Label { text: qsTr("Ctrl+wheel, Ctrl+plus/minus, Super+plus/minus  Zoom; Ctrl+0 resets"); font.weight: Font.Normal }
+            Label { text: qsTr("F11  Full screen"); font.weight: Font.Normal }
+            Label { text: qsTr("Ctrl+T  Theme and background"); font.weight: Font.Normal }
             Label { text: qsTr("Ctrl+L  Change the workspace"); font.weight: Font.Normal }
             Label { text: qsTr("Ctrl+E  Allow or block file edits"); font.weight: Font.Normal }
             Label { text: qsTr("Ctrl+M  Choose the model"); font.weight: Font.Normal }

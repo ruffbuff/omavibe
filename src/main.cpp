@@ -1,6 +1,8 @@
 // omavibe — one line on what it does.
 
+#include <QEvent>
 #include <QGuiApplication>
+#include <QWheelEvent>
 #include <QIcon>
 #include <QKeySequence>
 #include <QQmlApplicationEngine>
@@ -18,6 +20,24 @@
 #include "migration.h"
 #include "theme.h"
 #include "translator.h"
+
+// Ctrl and the mouse wheel zoom the interface, as in Omarchy's browser and terminal.
+class ZoomFilter : public QObject {
+public:
+    explicit ZoomFilter(Backend *backend) : m_backend(backend) {}
+    bool eventFilter(QObject *, QEvent *event) override {
+        if (event->type() != QEvent::Wheel)
+            return false;
+        auto *wheel = static_cast<QWheelEvent *>(event);
+        if (!(wheel->modifiers() & Qt::ControlModifier) || wheel->angleDelta().y() == 0)
+            return false;
+        m_backend->zoomBy(wheel->angleDelta().y() > 0 ? 1 : -1);
+        return true;
+    }
+
+private:
+    Backend *m_backend;
+};
 
 int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
@@ -43,6 +63,8 @@ int main(int argc, char *argv[]) {
     AsciiField::registerType();
     Theme theme;
     Backend backend;
+    ZoomFilter zoomFilter(&backend);
+    app.installEventFilter(&zoomFilter);
     Markdown markdown;
     Backgrounds backgrounds;
 
