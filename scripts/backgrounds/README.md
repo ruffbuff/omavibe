@@ -15,7 +15,10 @@ To make them again:
 3. `node server.mjs`, then `WIDTH=640 HEIGHT=360 ./run-exports.sh` (it drives a headless Chrome through
    both exports and waits for the page title to say `done`). About a minute each.
 4. `node scripts/check-loop.mjs out/NAME-1280x720-ascii.mp4` must say `seamless`.
-5. Shrink them for the app: `ffmpeg -i IN.mp4 -an -c:v libx264 -preset slow -crf 22
-   -pix_fmt yuv420p -movflags +faststart share/backgrounds/NAME.mp4`.
+5. Encode them for the app from the generator's lossless PNG frames, in 4:4:4 so
+   the 5×7 glyphs keep their colour and edges (4:2:0 and a higher CRF smear them):
+   `ffmpeg -framerate 24 -i out/NAME-640x360-ascii/f_%04d.png -an -c:v libx264 -preset slow
+   -crf 16 -tune animation -pix_fmt yuv444p -x264-params deblock=-2,-2 -movflags +faststart
+   share/backgrounds/NAME.mp4`
 
 A new file in `share/backgrounds/` shows up in the settings by its file name.
