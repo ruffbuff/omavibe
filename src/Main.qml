@@ -127,22 +127,18 @@ ApplicationWindow {
                         ToolTip.visible: hovered
                         ToolTip.text: qsTr("Settings (Ctrl+,)")
                         ToolTip.delay: 600
-                        contentItem: PixelIcon {
-                            anchors.centerIn: parent
-                            pixel: 2
-                            color: gearButton.hovered || gearButton.visualFocus ? theme.foreground : win.secondary
-                            rows: ["....###....",
-                                   ".##.###.##.",
-                                   ".#########.",
-                                   "..###.###..",
-                                   "####...####",
-                                   "###.....###",
-                                   "####...####",
-                                   "..###.###..",
-                                   ".#########.",
-                                   ".##.###.##.",
-                                   "....###...."]
-                        }
+                        color: win.secondary
+                        rows: ["....###....",
+                               ".##.###.##.",
+                               ".#########.",
+                               "..###.###..",
+                               "####...####",
+                               "###.....###",
+                               "####...####",
+                               "..###.###..",
+                               ".#########.",
+                               ".##.###.##.",
+                               "....###...."]
                     }
                 }
 

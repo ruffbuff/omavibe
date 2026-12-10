@@ -81,7 +81,7 @@ Item {
             Label { text: qsTr("Background"); font.bold: true }
             Label {
                 Layout.fillWidth: true
-                text: qsTr("A looping ASCII picture behind the chat. It moves while the agent works.")
+                text: qsTr("A looping ASCII picture behind the chat. With Keep moving off, it moves only while the agent works.")
                 color: page.secondary
                 wrapMode: Text.Wrap
             }
@@ -106,7 +106,7 @@ Item {
             }
             Chip {
                 Layout.topMargin: 4
-                text: qsTr("Always moving")
+                text: qsTr("Keep moving")
                 dot: true
                 active: backgrounds.always
                 enabled: backgrounds.current !== ""

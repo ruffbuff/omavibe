@@ -471,13 +471,15 @@ private slots:
             QVERIFY(backgrounds.currentUrl().endsWith("moon.mp4"));
             backgrounds.setCurrent("nonsense");
             QCOMPARE(backgrounds.current(), QString("moon"));
+            // Moving unless told otherwise.
+            QVERIFY(backgrounds.always());
             backgrounds.setCurrent("vortex");
-            backgrounds.setAlways(true);
+            backgrounds.setAlways(false);
         }
         {
             Backgrounds again(dir.path());
             QCOMPARE(again.current(), QString("vortex"));
-            QVERIFY(again.always());
+            QVERIFY(!again.always());
             // Choosing none is remembered as none, not as "never chose".
             again.setCurrent("");
         }
@@ -741,6 +743,12 @@ private slots:
         QVERIFY(QTest::qWaitForWindowExposed(window));
         window->requestActivate();
         QVERIFY(QTest::qWaitForWindowActive(window));
+
+        // The gear's hover square is the icon plus an even margin: a square.
+        auto *gear = window->findChild<QQuickItem *>("gearButton");
+        QVERIFY(gear);
+        QCOMPARE(gear->width(), gear->height());
+        QCOMPARE(gear->width(), 22.0 + 2 * 7);
 
         auto *help = window->findChild<QObject *>("help");
         QTest::keyClick(window, Qt::Key_F1);

@@ -55,9 +55,12 @@ Backgrounds::Backgrounds(const QString &directory, QObject *parent) : QObject(pa
     for (const QVariant &entry : std::as_const(m_entries))
         if (entry.toMap().value("id").toString() == saved)
             m_current = saved;
-    if (!chosen && !m_entries.isEmpty())
+    // Nothing chosen, or the file chosen is gone: show the first. Only an
+    // explicit "none" stays none.
+    if (!m_entries.isEmpty() && (!chosen || (!saved.isEmpty() && m_current.isEmpty())))
         m_current = m_entries.first().toMap().value("id").toString();
-    m_always = settings.value("background/always", false).toBool();
+    // Moving by default: that is the point of an animated background.
+    m_always = settings.value("background/always", true).toBool();
 }
 
 QString Backgrounds::currentUrl() const {

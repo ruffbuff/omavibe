@@ -86,10 +86,10 @@
   "Settings (Ctrl+,)": "Indstillinger (Ctrl+,)",
   "Ultra": "Ultra",
   "What the agent is set to use": "Det, agenten er sat til at bruge",
-  "A looping ASCII picture behind the chat. It moves while the agent works.": "Et ASCII-billede i løkke bag chatten. Det bevæger sig, mens agenten arbejder.",
-  "Always moving": "Altid i bevægelse",
   "Background": "Baggrund",
   "Moon over the meadow": "Måne over engen",
   "None": "Ingen",
-  "Vortex": "Hvirvel"
+  "Vortex": "Hvirvel",
+  "A looping ASCII picture behind the chat. With Keep moving off, it moves only while the agent works.": "Et ASCII-billede i løkke bag chatten. Med Bliv ved med at bevæge sig slået fra bevæger det sig kun, mens agenten arbejder.",
+  "Keep moving": "Bliv ved med at bevæge sig"
 }

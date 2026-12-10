@@ -6,7 +6,7 @@
 
 // The looping ASCII backgrounds the window can show behind the chat: the video
 // files in a backgrounds folder, which one is chosen, and whether it plays all
-// the time or only while the agent works. The choice is remembered.
+// the time (the default) or only while the agent works. The choice is remembered.
 class Backgrounds : public QObject {
     Q_OBJECT
     // {id, name, url} for each file found.
