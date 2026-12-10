@@ -129,5 +129,10 @@
   "Tests": "Tests",
   "The checks found problems": "The checks found problems",
   "The checks found problems, %1 is fixing them": "The checks found problems, %1 is fixing them",
-  "There is no build/%1 to look at": "There is no build/%1 to look at"
+  "There is no build/%1 to look at": "There is no build/%1 to look at",
+  "Update in launcher": "Update in launcher",
+  "Add to launcher": "Add to launcher",
+  "Install into your app launcher (Super+Space)": "Install into your app launcher (Super+Space)",
+  "%1 is in the app launcher": "%1 is in the app launcher",
+  "Adding %1 to the app launcher…": "Adding %1 to the app launcher…"
 }

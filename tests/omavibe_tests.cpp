@@ -1180,6 +1180,41 @@ private slots:
         qputenv("PATH", oldPath);
     }
 
+    void anAppGoesIntoTheLauncherFromItsButton() {
+        QTemporaryDir dir, workspace;
+        QVERIFY(QDir(workspace.path()).mkpath("tally/build"));
+        QVERIFY(write(workspace.filePath("tally/CMakeLists.txt"), "project(tally LANGUAGES CXX)\n"));
+        QVERIFY(write(workspace.filePath("tally/build/tally"), "#!/bin/sh\n"));
+        QVERIFY(write(dir.filePath("omarchy-default-agent"), "#!/bin/sh\nprintf 'claude\\n'\n"));
+        QVERIFY(write(dir.filePath("claude"),
+                      "#!/bin/sh\necho '{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"tool_use\",\"name\":\"Write\","
+                      "\"input\":{\"file_path\":\"" + workspace.filePath("tally/CMakeLists.txt").toUtf8()
+                          + "\"}},{\"type\":\"text\",\"text\":\"Built\"}]}}'\n"));
+        QVERIFY(write(dir.filePath("cmake"), "#!/bin/sh\necho \"$PWD $@\" > \"" + dir.filePath("cmake-args").toUtf8() + "\"\n"));
+        for (const char *name : {"omarchy-default-agent", "claude", "cmake"})
+            QVERIFY(QFile::setPermissions(dir.filePath(name), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        QVERIFY(QFile::setPermissions(workspace.filePath("tally/build/tally"), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        const QByteArray oldPath = qgetenv("PATH");
+        qputenv("PATH", dir.path().toLocal8Bit() + ":" + oldPath);
+        {
+            Backend backend;
+            QTRY_VERIFY_WITH_TIMEOUT(backend.agentAvailable(), 3000);
+            backend.setProjectPath(workspace.path());
+            backend.sendMessage("Build it");
+            QTRY_VERIFY_WITH_TIMEOUT(!backend.busy(), 3000);
+            QCOMPARE(backend.artifact().value("kind").toString(), QString("app"));
+            backend.installToLauncher();
+            QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(dir.filePath("cmake-args")), 3000);
+            QFile args(dir.filePath("cmake-args"));
+            QVERIFY(args.open(QIODevice::ReadOnly));
+            const QString line = QString::fromUtf8(args.readAll());
+            QVERIFY(line.contains(workspace.filePath("tally")));
+            QVERIFY(line.contains("--install build --prefix " + QDir::homePath() + "/.local"));
+            QTRY_VERIFY_WITH_TIMEOUT(backend.status().contains("app launcher"), 3000);
+        }
+        qputenv("PATH", oldPath);
+    }
+
 private:
     QTemporaryDir m_data;
 };

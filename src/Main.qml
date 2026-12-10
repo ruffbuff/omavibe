@@ -523,6 +523,15 @@ ApplicationWindow {
                             elide: Text.ElideRight
                         }
                         ActionButton {
+                            objectName: "launcherButton"
+                            visible: backend.artifact.kind === "app"
+                            text: backend.artifact.launcher ? qsTr("Update in launcher") : qsTr("Add to launcher")
+                            onClicked: backend.installToLauncher()
+                            ToolTip.visible: hovered
+                            ToolTip.text: qsTr("Install into your app launcher (Super+Space)")
+                            ToolTip.delay: 600
+                        }
+                        ActionButton {
                             text: qsTr("Show folder")
                             onClicked: backend.showArtifactFolder()
                         }

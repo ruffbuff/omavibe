@@ -102,6 +102,8 @@ public:
     Q_INVOKABLE void chooseFolder();
     Q_INVOKABLE void launchArtifact();
     Q_INVOKABLE void showArtifactFolder();
+    // Puts a native app in the app launcher (cmake --install into ~/.local).
+    Q_INVOKABLE void installToLauncher();
     Q_INVOKABLE void openSession(const QString &id);
     Q_INVOKABLE void deleteSession(const QString &id);
     Q_INVOKABLE void zoomBy(int steps);
@@ -168,6 +170,7 @@ private:
     QProcess m_process;
     QProcess m_agentProbe;
     QProcess m_installer;
+    QProcess m_launcher;
     ProjectChecks m_checks;
     QString m_kind;
     int m_autoFixes = 0;

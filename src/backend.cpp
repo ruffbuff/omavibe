@@ -63,6 +63,16 @@ Backend::Backend(QObject *parent)
                     setStatus(error.isEmpty() ? tr("The installation failed") : error.split('\n').constLast());
                 }
             });
+    connect(&m_launcher, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
+            [this](int code, QProcess::ExitStatus) {
+                if (code == 0) {
+                    detectArtifact();
+                    setStatus(tr("%1 is in the app launcher").arg(m_artifact.value("title").toString()));
+                } else {
+                    const QString error = QString::fromLocal8Bit(m_launcher.readAllStandardError()).trimmed();
+                    setStatus(error.isEmpty() ? tr("The installation failed") : error.section('\n', -1));
+                }
+            });
     connect(&m_process, &QProcess::readyReadStandardOutput, this, &Backend::readOutput);
     connect(&m_process, &QProcess::readyReadStandardError, this, &Backend::readError);
     connect(&m_process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
@@ -106,7 +116,7 @@ Backend::~Backend() {
         m_process.kill();
         m_process.waitForFinished(1000);
     }
-    for (QProcess *process : {&m_agentProbe, &m_installer}) {
+    for (QProcess *process : {&m_agentProbe, &m_installer, &m_launcher}) {
         if (process->state() != QProcess::NotRunning) {
             process->kill();
             process->waitForFinished(1000);
@@ -664,6 +674,7 @@ void Backend::detectArtifact() {
                 const auto name = QRegularExpression("project\\(\\s*([A-Za-z0-9_-]+)").match(QString::fromUtf8(cmake.readAll()));
                 if (name.hasMatch() && QFileInfo(root + "/build/" + name.captured(1)).isExecutable())
                     found = {{"kind", "app"}, {"title", name.captured(1)}, {"dir", root},
+                             {"launcher", QFile::exists(QDir::homePath() + "/.local/share/applications/" + name.captured(1) + ".desktop")},
                              {"label", tr("Run %1").arg(name.captured(1))}};
             } else if (root.startsWith(games) && QFile::exists(root + "/index.html")) {
                 found = {{"kind", "game"}, {"title", QFileInfo(root).fileName()}, {"dir", root},
@@ -704,6 +715,17 @@ void Backend::launchArtifact() {
         return;
     }
     openArtifact();
+}
+
+// The step an Omarchy app ends on: `cmake --install build --prefix ~/.local`
+// puts it in the launcher (Super+Space). It is a button, so the person asked.
+void Backend::installToLauncher() {
+    if (m_artifact.value("kind") != "app" || m_launcher.state() != QProcess::NotRunning)
+        return;
+    setStatus(tr("Adding %1 to the app launcher…").arg(m_artifact.value("title").toString()));
+    m_launcher.setWorkingDirectory(m_artifact.value("dir").toString());
+    m_launcher.start("cmake", {"--install", "build", "--prefix", QDir::homePath() + "/.local"});
+    m_launcher.closeWriteChannel();
 }
 
 void Backend::showArtifactFolder() {

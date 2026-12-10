@@ -129,5 +129,10 @@
   "Tests": "Tests",
   "The checks found problems": "Tjekkene fandt problemer",
   "The checks found problems, %1 is fixing them": "Tjekkene fandt problemer, %1 retter dem",
-  "There is no build/%1 to look at": "Der er ingen build/%1 at kigge på"
+  "There is no build/%1 to look at": "Der er ingen build/%1 at kigge på",
+  "Update in launcher": "Opdater i starteren",
+  "Add to launcher": "Føj til starteren",
+  "Install into your app launcher (Super+Space)": "Installer i din programstarter (Super+Space)",
+  "%1 is in the app launcher": "%1 er i programstarteren",
+  "Adding %1 to the app launcher…": "Føjer %1 til programstarteren…"
 }
