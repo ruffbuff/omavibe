@@ -223,17 +223,28 @@ private slots:
             QVERIFY(!backend.canEdit());
             backend.sendMessage("Plan it");
             QTRY_VERIFY_WITH_TIMEOUT(!backend.busy(), 3000);
-            QCOMPARE(backend.messages().last().toMap().value("text").toString(), QString("One\n\nTwo"));
+            // Text, a step, then more text: the step splits the answer in two.
+            QCOMPARE(backend.messages().size(), 4);
+            QCOMPARE(backend.messages().at(2).toMap().value("role").toString(), QString("step"));
+            QCOMPARE(backend.messages().last().toMap().value("text").toString(), QString("Two"));
             QFile args(dir.filePath("args"));
             QVERIFY(args.open(QIODevice::ReadOnly));
-            QVERIFY(args.readAll().contains("--permission-mode plan"));
+            const QByteArray plan = args.readAll();
+            QVERIFY(plan.contains("--permission-mode plan"));
+            // Read-only run: no command is pre-approved, and Claude is briefed.
+            QVERIFY(!plan.contains("--allowedTools"));
+            QVERIFY(plan.contains("--append-system-prompt"));
+            QVERIFY(plan.contains("Omachat briefing"));
             args.close();
 
             backend.setCanEdit(true);
             backend.sendMessage("Build it");
             QTRY_VERIFY_WITH_TIMEOUT(!backend.busy(), 3000);
             QVERIFY(args.open(QIODevice::ReadOnly));
-            QVERIFY(args.readAll().contains("--permission-mode acceptEdits"));
+            const QByteArray edit = args.readAll();
+            QVERIFY(edit.contains("--permission-mode acceptEdits"));
+            QVERIFY(edit.contains("--allowedTools"));
+            QVERIFY(edit.contains("Bash(cmake:*)"));
         }
         qputenv("PATH", oldPath);
     }
@@ -269,6 +280,83 @@ private slots:
                      qPrintable(last.value("text").toString()));
         }
         qputenv("PATH", oldPath);
+    }
+
+    void briefingTeachesOmarchyUpFront() {
+        Backend backend;
+        const QString text = backend.briefing();
+        QVERIFY(!text.contains("{{"));
+        QVERIFY(text.contains(backend.projectPath()));
+        // The three kinds of build, each with the command that starts it.
+        QVERIFY(text.contains("omarchy-make-app/scaffold"));
+        QVERIFY(text.contains("omarchy webapp install"));
+        QVERIFY(text.contains("Game Vibes"));
+        QVERIFY(text.contains("read-only"));
+        backend.setCanEdit(true);
+        QVERIFY(backend.briefing().contains("you can edit files"));
+    }
+
+    void backendShowsWhatCodexDoes() {
+        QTemporaryDir dir;
+        QVERIFY(write(dir.filePath("omarchy-default-agent"), "#!/bin/sh\nprintf 'codex\\n'\n"));
+        QVERIFY(write(dir.filePath("codex"),
+                      "#!/bin/sh\n"
+                      "echo '{\"type\":\"item.started\",\"item\":{\"type\":\"command_execution\",\"command\":\"/usr/bin/bash -lc \\\"ls -l\\\"\"}}'\n"
+                      "echo '{\"type\":\"item.started\",\"item\":{\"type\":\"file_change\",\"changes\":[{\"path\":\"" + dir.path().toUtf8()
+                          + "/b.txt\",\"kind\":\"add\"}]}}'\n"
+                            "echo '{\"type\":\"item.completed\",\"item\":{\"type\":\"agent_message\",\"text\":\"Done\"}}'\n"));
+        for (const char *name : {"omarchy-default-agent", "codex"})
+            QVERIFY(QFile::setPermissions(dir.filePath(name), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        const QByteArray oldPath = qgetenv("PATH");
+        qputenv("PATH", dir.path().toLocal8Bit() + ":" + oldPath);
+        {
+            Backend backend;
+            QTRY_VERIFY_WITH_TIMEOUT(backend.agentAvailable(), 3000);
+            backend.setProjectPath(dir.path());
+            backend.sendMessage("Go");
+            QVERIFY(!backend.activity().isEmpty());
+            QTRY_VERIFY_WITH_TIMEOUT(!backend.busy(), 3000);
+            QVERIFY(backend.activity().isEmpty());
+            const QVariantList messages = backend.messages();
+            QCOMPARE(messages.size(), 4);
+            // The wrapper codex puts around a command is not shown, and a path
+            // inside the workspace is shown relative to it.
+            QCOMPARE(messages.at(1).toMap().value("text").toString(), QString("Running ls -l"));
+            QCOMPARE(messages.at(2).toMap().value("text").toString(), QString("Writing b.txt"));
+            QCOMPARE(messages.at(3).toMap().value("text").toString(), QString("Done"));
+        }
+        qputenv("PATH", oldPath);
+    }
+
+    // Sends OMACHAT_LIVE_PROMPT to the real agent, which may edit files in a
+    // temp workspace, and prints every step it takes:
+    // OMACHAT_LIVE_AGENT=claude OMACHAT_LIVE_PROMPT="..." bin/test -V
+    void realAgentBuildsSomething() {
+        const QString agent = qEnvironmentVariable("OMACHAT_LIVE_AGENT");
+        const QString prompt = qEnvironmentVariable("OMACHAT_LIVE_PROMPT");
+        if (agent.isEmpty() || prompt.isEmpty())
+            QSKIP("Set OMACHAT_LIVE_AGENT and OMACHAT_LIVE_PROMPT to run this");
+        QTemporaryDir dir, workspace;
+        workspace.setAutoRemove(false);
+        QVERIFY(write(dir.filePath("omarchy-default-agent"), "#!/bin/sh\nprintf '" + agent.toUtf8() + "\\n'\n"));
+        QVERIFY(QFile::setPermissions(dir.filePath("omarchy-default-agent"),
+                                      QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        qputenv("PATH", dir.path().toLocal8Bit() + ":" + qgetenv("PATH"));
+        Backend backend;
+        QTRY_VERIFY_WITH_TIMEOUT(backend.agentAvailable(), 5000);
+        backend.setProjectPath(workspace.path());
+        backend.setCanEdit(true);
+        qInfo() << "workspace:" << workspace.path();
+        int seen = 0;
+        connect(&backend, &Backend::messagesChanged, &backend, [&] {
+            const QVariantList all = backend.messages();
+            for (; seen < all.size(); ++seen)
+                qInfo().noquote() << all.at(seen).toMap().value("role").toString() << "|"
+                                  << all.at(seen).toMap().value("text").toString().left(300);
+        });
+        backend.sendMessage(prompt);
+        QTRY_VERIFY_WITH_TIMEOUT(!backend.busy(), 900000);
+        qInfo() << "status:" << backend.status();
     }
 
     void themeFallsBack() {
@@ -468,6 +556,10 @@ private slots:
         QVERIFY(write(dir.filePath("omarchy-default-agent"), "#!/bin/sh\nprintf 'claude\\n'\n"));
         QVERIFY(write(dir.filePath("claude"),
                       "#!/bin/sh\necho '{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":"
+                      "\"I will scaffold it first.\"},{\"type\":\"tool_use\",\"name\":\"Bash\",\"input\":{\"command\":\"mkdir tally\"}},"
+                      "{\"type\":\"tool_use\",\"name\":\"Read\",\"input\":{\"file_path\":\"src/main.cpp\"}}]}}'\n"
+                      "sleep " + QByteArray(qEnvironmentVariableIsSet("OMACHAT_TEST_SHOT_BUSY") ? "3" : "0") + "\n"
+                      "echo '{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":"
                       "\"## Plan\\n\\n- **Scaffold** the app\\n- Run `bin/test`\"}]}}'\n"));
         for (const char *name : {"omarchy-default-agent", "claude"})
             QVERIFY(QFile::setPermissions(dir.filePath(name), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
@@ -516,8 +608,14 @@ private slots:
         for (const char c : QByteArray("now"))
             QTest::keyClick(window, c);
         QTest::keyClick(window, Qt::Key_Return);
-        QTRY_VERIFY_WITH_TIMEOUT(!backend.busy() && backend.messages().size() == 2, 3000);
+        if (const QString shot = qEnvironmentVariable("OMACHAT_TEST_SHOT_BUSY"); !shot.isEmpty()) {
+            QTest::qWait(1800);
+            window->grabWindow().save(shot);
+        }
+        QTRY_VERIFY_WITH_TIMEOUT(!backend.busy() && backend.messages().last().toMap().value("role") == "assistant", 6000);
         QCOMPARE(backend.messages().first().toMap().value("text").toString(), QString("Make an app\nnow"));
+        // The text, two steps, and the answer after them.
+        QCOMPARE(backend.messages().size(), 5);
         QVERIFY(field->property("text").toString().isEmpty());
         if (const QString shot = qEnvironmentVariable("OMACHAT_TEST_SHOT"); !shot.isEmpty())
             window->grabWindow().save(shot);

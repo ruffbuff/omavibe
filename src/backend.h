@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QElapsedTimer>
 #include <QProcess>
 #include <QJsonObject>
 #include <QStringList>
@@ -12,6 +13,8 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantList messages READ messages NOTIFY messagesChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
+    // What the agent is doing right now ("Reading src/main.cpp"); empty when idle.
+    Q_PROPERTY(QString activity READ activity NOTIFY activityChanged)
     Q_PROPERTY(bool agentAvailable READ agentAvailable NOTIFY agentChanged)
     Q_PROPERTY(bool canEdit READ canEdit WRITE setCanEdit NOTIFY canEditChanged)
 
@@ -24,11 +27,16 @@ public:
     QVariantList messages() const { return m_messages; }
     bool busy() const { return m_process.state() != QProcess::NotRunning; }
     QString status() const { return m_status; }
+    QString activity() const { return m_activity; }
     bool agentAvailable() const { return (m_agent == "codex" || m_agent == "claude") && m_agentAvailable; }
     bool canEdit() const { return m_canEdit; }
 
     void setProjectPath(const QString &path);
     void setCanEdit(bool canEdit);
+
+    // What the agent is told before the first message: Omarchy's way of
+    // building apps, so it starts work instead of looking for documentation.
+    QString briefing() const;
 
     Q_INVOKABLE void sendMessage(const QString &message);
     Q_INVOKABLE void stop();
@@ -41,6 +49,7 @@ signals:
     void messagesChanged();
     void busyChanged();
     void statusChanged();
+    void activityChanged();
     void canEditChanged();
 
 private slots:
@@ -52,24 +61,32 @@ private slots:
 private:
     void appendMessage(const QString &role, const QString &text);
     void setStatus(const QString &status);
+    void setActivity(const QString &activity);
+    void addStep(const QString &text);
+    void showAssistantText(const QString &text);
     void parseEventLine(const QByteArray &line);
+    void parseCodexEvent(const QJsonObject &event);
     void parseClaudeEvent(const QJsonObject &event);
-    void showAssistantText(const QString &text, const QString &separator);
-    void failActivity(const QString &text);
-    QString agentName() const;
     QString textFromAgentItem(const QJsonObject &item) const;
+    QString describeClaudeTool(const QString &name, const QJsonObject &input) const;
+    QString shown(const QString &path) const;
+    QString skillsDirectory() const;
     QString promptFor(const QString &message) const;
+    QString agentName() const;
+    QStringList claudeAllowedTools() const;
 
     QProcess m_process;
     QProcess m_agentProbe;
     QString m_agent;
     QString m_projectPath;
     QString m_status;
+    QString m_activity;
     QString m_stderr;
+    QString m_answer;
     QVariantList m_messages;
     QStringList m_conversation;
     QByteArray m_stdoutBuffer;
-    bool m_activityMessage = false;
+    QElapsedTimer m_runTime;
     bool m_agentAvailable = false;
     bool m_canEdit = false;
     bool m_stopped = false;

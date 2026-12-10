@@ -55,10 +55,28 @@ ApplicationWindow {
 
     Connections {
         target: backend
-        function onMessagesChanged() {
-            if (win.following)
-                Qt.callLater(transcript.positionViewAtEnd)
-        }
+        function onMessagesChanged() { win.followEnd() }
+        function onBusyChanged() { win.followEnd() }
+    }
+
+    function followEnd() {
+        if (following)
+            Qt.callLater(transcript.positionViewAtEnd)
+    }
+
+    // How long the current answer has been running, so a long task shows it is
+    // alive and not stuck.
+    property int seconds: 0
+    Timer {
+        interval: 1000
+        repeat: true
+        running: backend.busy
+        onRunningChanged: if (running) win.seconds = 0
+        onTriggered: win.seconds++
+    }
+    function clock(total) {
+        const m = Math.floor(total / 60), s = total % 60
+        return m + ":" + (s < 10 ? "0" : "") + s
     }
 
     Item {
@@ -137,7 +155,7 @@ ApplicationWindow {
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: Math.min(parent.width, win.columnWidth)
                     clip: true
-                    spacing: 18
+                    spacing: 0
                     topMargin: 8
                     bottomMargin: 8
                     boundsBehavior: Flickable.StopAtBounds
@@ -145,13 +163,52 @@ ApplicationWindow {
                     ScrollBar.vertical: ScrollBar {}
                     onMovementEnded: win.following = atYEnd
 
+                    // While the agent works: a spinner, what it is doing, and
+                    // for how long.
+                    footer: Item {
+                        width: transcript.width
+                        height: backend.busy ? 34 : 0
+                        visible: backend.busy
+                        Row {
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.verticalCenterOffset: 4
+                            spacing: 8
+                            BusyIndicator {
+                                running: backend.busy
+                                width: 22
+                                height: 22
+                                padding: 2
+                            }
+                            Label {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Math.min(implicitWidth, transcript.width - 90)
+                                text: backend.activity
+                                color: win.secondary
+                                elide: Text.ElideMiddle
+                            }
+                            Label {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: win.clock(win.seconds)
+                                color: win.tertiary
+                                font.pixelSize: win.small2
+                            }
+                        }
+                    }
+
                     delegate: Item {
                         id: row
+                        required property int index
                         required property string role
                         required property string text
                         readonly property bool mine: role === "user"
+                        readonly property bool step: role === "step"
+                        // The step being done now is shown by the spinner row
+                        // below, not twice.
+                        readonly property bool current: step && backend.busy && index === transcript.count - 1
                         width: transcript.width
-                        height: row.mine ? bubble.height : content.height
+                        // Messages are far apart; the steps between them are close.
+                        height: current ? 0 : (mine ? bubble.height : content.height) + (step ? 6 : 18)
+                        visible: !current
 
                         // Your messages sit in an accent bubble on the far side;
                         // the agent's answer is plain text on the window.
@@ -183,7 +240,7 @@ ApplicationWindow {
                             id: content
                             visible: !row.mine
                             width: parent.width
-                            height: visible ? Math.max(agentText.implicitHeight, 20) : 0
+                            height: visible ? (row.step ? stepText.implicitHeight : agentText.implicitHeight) : 0
                             spacing: 10
 
                             // An error is marked by a bar, not only by color.
@@ -194,15 +251,19 @@ ApplicationWindow {
                                 radius: 1
                                 color: win.danger
                             }
-                            BusyIndicator {
-                                visible: row.role === "activity"
-                                running: visible
-                                width: 20
-                                height: 20
-                                padding: 2
+                            // What the agent did: one quiet line each.
+                            Label {
+                                id: stepText
+                                visible: row.step
+                                width: parent.width
+                                text: row.text
+                                color: win.tertiary
+                                font.pixelSize: win.small2
+                                elide: Text.ElideMiddle
                             }
                             TextEdit {
                                 id: agentText
+                                visible: !row.step
                                 width: parent.width - x
                                 text: row.text
                                 readOnly: true
@@ -211,8 +272,7 @@ ApplicationWindow {
                                 // Agents answer in Markdown; what they say about
                                 // files or errors stays plain.
                                 textFormat: row.role === "assistant" ? TextEdit.MarkdownText : TextEdit.PlainText
-                                color: row.role === "error" ? win.danger
-                                     : row.role === "activity" ? win.secondary : theme.foreground
+                                color: row.role === "error" ? win.danger : theme.foreground
                                 selectionColor: theme.accent
                                 selectedTextColor: theme.accentForeground
                                 font: win.font
@@ -352,11 +412,19 @@ ApplicationWindow {
                 spacing: 12
 
                 Rectangle {
+                    id: statusDot
                     Layout.alignment: Qt.AlignVCenter
                     Layout.preferredWidth: 8
                     Layout.preferredHeight: 8
                     radius: 4
-                    color: backend.agentAvailable ? theme.colors.green || theme.accent : win.tertiary
+                    color: backend.busy ? theme.accent : backend.agentAvailable ? theme.colors.green || theme.accent : win.tertiary
+                    SequentialAnimation on opacity {
+                        running: backend.busy
+                        loops: Animation.Infinite
+                        NumberAnimation { to: 0.25; duration: 600 }
+                        NumberAnimation { to: 1; duration: 600 }
+                        onRunningChanged: if (!running) statusDot.opacity = 1
+                    }
                 }
                 Label {
                     Layout.fillWidth: true

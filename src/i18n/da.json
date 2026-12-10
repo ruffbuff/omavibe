@@ -35,5 +35,17 @@
   "Review this project": "Gennemgå dette projekt",
   "Shift+Enter  New line": "Shift+Enter  Ny linje",
   "Stop": "Stop",
-  "Stopped": "Stoppet"
+  "Stopped": "Stoppet",
+  "Asking a helper agent": "Spørger en hjælpeagent",
+  "Editing %1": "Redigerer %1",
+  "Reading %1": "Læser %1",
+  "Reading the %1 guide": "Læser vejledningen %1",
+  "Running %1": "Kører %1",
+  "Searching for %1": "Søger efter %1",
+  "Searching the web": "Søger på nettet",
+  "The answer is ready": "Svaret er klar",
+  "Thinking…": "Tænker…",
+  "Using %1": "Bruger %1",
+  "Writing %1": "Skriver %1",
+  "Writing the answer…": "Skriver svaret…"
 }

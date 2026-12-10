@@ -35,5 +35,17 @@
   "Review this project": "Review this project",
   "Shift+Enter  New line": "Shift+Enter  New line",
   "Stop": "Stop",
-  "Stopped": "Stopped"
+  "Stopped": "Stopped",
+  "Asking a helper agent": "Asking a helper agent",
+  "Editing %1": "Editing %1",
+  "Reading %1": "Reading %1",
+  "Reading the %1 guide": "Reading the %1 guide",
+  "Running %1": "Running %1",
+  "Searching for %1": "Searching for %1",
+  "Searching the web": "Searching the web",
+  "The answer is ready": "The answer is ready",
+  "Thinking…": "Thinking…",
+  "Using %1": "Using %1",
+  "Writing %1": "Writing %1",
+  "Writing the answer…": "Writing the answer…"
 }
