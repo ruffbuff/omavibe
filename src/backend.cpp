@@ -251,8 +251,12 @@ QStringList Backend::claudeAllowedTools() const {
                       "Bash(cmake -S:*)", "Bash(cmake --build:*)", "Bash(node --check:*)", "Bash(bin/build:*)", "Bash(bin/test:*)", "Bash(./bin/build:*)",
                       "Bash(./bin/test:*)", "Bash(omarchy agent look:*)", "Bash(/usr/lib/qt6/bin/qmllint:*)",
                       "Bash(" + skillsDirectory() + "/omarchy-make-app/scaffold:*)",
+                      // Reading what the scaffold's pipes and a failed build print.
+                      "Bash(tail:*)", "Bash(head:*)", "Bash(grep:*)", "Bash(wc:*)",
                       // The screenshot `omarchy agent look` saves, so it can check its own layout.
-                      "Read(//tmp/look-*.png)"};
+                      "Read(//tmp/look-*.png)",
+                      // The skills are symlinks into Omarchy's folder, and a rule is matched against where the link leads.
+                      "Read(/" + skillsDirectory() + "/**)", "Read(//usr/share/omarchy/default/agents/skills/**)"};
     return tools;
 }
 
