@@ -5,6 +5,7 @@
         <file alias="fonts/Geist-SemiBold.ttf">fonts/Geist-SemiBold.ttf</file>
         <file alias="Main.qml">Main.qml</file>
         <file alias="knowledge/omarchy.md">knowledge/omarchy.md</file>
+        <file alias="Sidebar.qml">Sidebar.qml</file>
         <file alias="SessionRow.qml">SessionRow.qml</file>
         <file alias="AnswerView.qml">AnswerView.qml</file>
         <file alias="MessageText.qml">MessageText.qml</file>

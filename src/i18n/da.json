@@ -1,6 +1,4 @@
 {
-  "Clear": "Ryd",
-  "Ctrl+N  Clear conversation": "Ctrl+N  Ryd samtale",
   "Ctrl+Q  Quit": "Ctrl+Q  Afslut",
   "Describe what you want to build…": "Beskriv, hvad du vil bygge…",
   "F1 for shortcuts": "F1 for genveje",
@@ -46,7 +44,6 @@
   "Writing the answer…": "Skriver svaret…",
   "%1 connected": "%1 forbundet",
   "Agent": "Agent",
-  "Back to chat": "Tilbage til chatten",
   "Check again": "Tjek igen",
   "Choose a workspace": "Vælg et arbejdsområde",
   "Choose folder…": "Vælg mappe…",
@@ -70,7 +67,6 @@
   "The folder the agent works in. A new app or web app is created inside it.": "Mappen, agenten arbejder i. En ny app eller webapp oprettes i den.",
   "The installation failed": "Installationen mislykkedes",
   "Choose the model (Ctrl+M)": "Vælg model (Ctrl+M)",
-  "Clear conversation (Ctrl+N)": "Ryd samtale (Ctrl+N)",
   "Ctrl+M  Choose the model": "Ctrl+M  Vælg model",
   "Default": "Standard",
   "Default model": "Standardmodel",
@@ -92,8 +88,14 @@
   "Vortex": "Hvirvel",
   "An animated ASCII picture behind the chat. With Keep moving off, it moves only while the agent works.": "Et animeret ASCII-billede bag chatten. Med Bliv ved med at bevæge sig slået fra bevæger det sig kun, mens agenten arbejder.",
   "Keep moving": "Bliv ved med at bevæge sig",
-  "Recent": "Seneste",
   "Delete this conversation": "Slet denne samtale",
   "Code rain": "Kode-regn",
-  "Waves": "Bølger"
+  "Waves": "Bølger",
+  "Conversations": "Samtaler",
+  "Ctrl+N  New conversation": "Ctrl+N  Ny samtale",
+  "F2  Rename the conversation": "F2  Omdøb samtalen",
+  "New conversation": "Ny samtale",
+  "Rename this conversation": "Omdøb denne samtale",
+  "Start a new conversation (Ctrl+N)": "Start en ny samtale (Ctrl+N)",
+  "Your conversations will be here": "Dine samtaler vises her"
 }

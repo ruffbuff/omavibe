@@ -244,6 +244,7 @@ void Backend::clearConversation() {
     m_conversation.clear();
     m_artifact.clear();
     m_sessionId.clear();
+    m_sessionTitle.clear();
     emit sessionsChanged();
     emit messagesChanged();
     emit artifactChanged();
@@ -759,10 +760,13 @@ void Backend::saveSession() {
         }
     if (title.size() > 70)
         title = title.left(69) + QChar(0x2026);
+    if (!m_sessionTitle.isEmpty())
+        title = m_sessionTitle;
 
     QJsonObject object;
     object["id"] = m_sessionId;
     object["title"] = title;
+    object["customTitle"] = !m_sessionTitle.isEmpty();
     object["updated"] = QDateTime::currentDateTime().toString(Qt::ISODate);
     object["workspace"] = m_projectPath;
     object["agent"] = m_agent;
@@ -812,6 +816,7 @@ void Backend::openSession(const QString &id) {
     if (object.isEmpty())
         return;
     m_sessionId = id;
+    m_sessionTitle = object.value("customTitle").toBool() ? object.value("title").toString() : QString();
     m_messages = object.value("messages").toArray().toVariantList();
     m_conversation.clear();
     for (const QJsonValue &line : object.value("conversation").toArray())
@@ -832,7 +837,35 @@ void Backend::deleteSession(const QString &id) {
     if (id.isEmpty() || id.contains('/'))
         return;
     QFile::remove(dataDirectory() + "/history/" + id + ".json");
-    if (id == m_sessionId)
+    if (id == m_sessionId) {
         m_sessionId.clear();
+        m_sessionTitle.clear();
+    }
+    loadSessions();
+}
+
+void Backend::renameSession(const QString &id, const QString &title) {
+    const QString name = title.simplified();
+    if (name.isEmpty() || id.isEmpty() || id.contains('/'))
+        return;
+    const QString path = dataDirectory() + "/history/" + id + ".json";
+    QFile read(path);
+    if (!read.open(QIODevice::ReadOnly))
+        return;
+    QJsonObject object = QJsonDocument::fromJson(read.readAll()).object();
+    read.close();
+    if (object.isEmpty())
+        return;
+    object["title"] = name;
+    object["customTitle"] = true;
+    QSaveFile file(path);
+    file.setDirectWriteFallback(false);
+    if (!file.open(QIODevice::WriteOnly))
+        return;
+    file.write(QJsonDocument(object).toJson(QJsonDocument::Compact));
+    if (!file.commit())
+        return;
+    if (id == m_sessionId)
+        m_sessionTitle = name;
     loadSessions();
 }

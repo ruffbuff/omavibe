@@ -1,6 +1,4 @@
 {
-  "Clear": "Clear",
-  "Ctrl+N  Clear conversation": "Ctrl+N  Clear conversation",
   "Ctrl+Q  Quit": "Ctrl+Q  Quit",
   "Describe what you want to build…": "Describe what you want to build…",
   "F1 for shortcuts": "F1 for shortcuts",
@@ -46,7 +44,6 @@
   "Writing the answer…": "Writing the answer…",
   "%1 connected": "%1 connected",
   "Agent": "Agent",
-  "Back to chat": "Back to chat",
   "Check again": "Check again",
   "Choose a workspace": "Choose a workspace",
   "Choose folder…": "Choose folder…",
@@ -70,7 +67,6 @@
   "The folder the agent works in. A new app or web app is created inside it.": "The folder the agent works in. A new app or web app is created inside it.",
   "The installation failed": "The installation failed",
   "Choose the model (Ctrl+M)": "Choose the model (Ctrl+M)",
-  "Clear conversation (Ctrl+N)": "Clear conversation (Ctrl+N)",
   "Ctrl+M  Choose the model": "Ctrl+M  Choose the model",
   "Default": "Default",
   "Default model": "Default model",
@@ -92,8 +88,14 @@
   "Vortex": "Vortex",
   "An animated ASCII picture behind the chat. With Keep moving off, it moves only while the agent works.": "An animated ASCII picture behind the chat. With Keep moving off, it moves only while the agent works.",
   "Keep moving": "Keep moving",
-  "Recent": "Recent",
   "Delete this conversation": "Delete this conversation",
   "Code rain": "Code rain",
-  "Waves": "Waves"
+  "Waves": "Waves",
+  "Conversations": "Conversations",
+  "Ctrl+N  New conversation": "Ctrl+N  New conversation",
+  "F2  Rename the conversation": "F2  Rename the conversation",
+  "New conversation": "New conversation",
+  "Rename this conversation": "Rename this conversation",
+  "Start a new conversation (Ctrl+N)": "Start a new conversation (Ctrl+N)",
+  "Your conversations will be here": "Your conversations will be here"
 }

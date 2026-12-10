@@ -79,6 +79,7 @@ public:
     Q_INVOKABLE void showArtifactFolder();
     Q_INVOKABLE void openSession(const QString &id);
     Q_INVOKABLE void deleteSession(const QString &id);
+    Q_INVOKABLE void renameSession(const QString &id, const QString &title);
 
 signals:
     void agentChanged();
@@ -152,6 +153,8 @@ private:
     int m_streamedBlocks = 0;
     QTimer m_liveTimer;
     QString m_sessionId;
+    // A name the person gave the conversation; empty while it is named after its first message.
+    QString m_sessionTitle;
     QVariantList m_sessions;
     QSet<QString> m_shots;
 };

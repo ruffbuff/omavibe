@@ -7,7 +7,7 @@ ApplicationWindow {
     id: win
     width: 960
     height: 720
-    minimumWidth: 560
+    minimumWidth: 720
     minimumHeight: 440
     visible: true
     title: qsTr("Omavibe")
@@ -46,7 +46,8 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+L"; onActivated: { win.page = 1; settings.focusFolder() } }
     Shortcut { sequence: "Ctrl+E"; enabled: !backend.busy; onActivated: backend.canEdit = !backend.canEdit }
     Shortcut { sequence: "Ctrl+M"; enabled: win.page === 0 && !backend.busy; onActivated: modelPicker.open() }
-    Shortcut { sequence: "Ctrl+N"; enabled: !backend.busy; onActivated: backend.clearConversation() }
+    Shortcut { sequence: "Ctrl+N"; enabled: !backend.busy; onActivated: sidebar.newConversation() }
+    Shortcut { sequence: "F2"; enabled: win.page === 0 && !messageField.activeFocus; onActivated: sidebar.renameCurrent() }
     Shortcut { sequence: "Ctrl+Return"; enabled: win.page === 0 && backend.artifact.label !== undefined && !backend.busy
                onActivated: backend.launchArtifact() }
     // Esc leaves the settings first, then stops a running answer.
@@ -102,6 +103,25 @@ ApplicationWindow {
         LayoutMirroring.enabled: win.rightToLeft
         LayoutMirroring.childrenInherit: true
 
+        RowLayout {
+            anchors.fill: parent
+            spacing: 0
+
+            Sidebar {
+                id: sidebar
+                objectName: "sidebar"
+                Layout.preferredWidth: 236
+                Layout.fillHeight: true
+                page: win.page
+                onNewConversation: { backend.clearConversation(); win.page = 0; messageField.forceActiveFocus() }
+                onConversationOpened: { win.page = 0; win.following = true; messageField.forceActiveFocus() }
+                onSettingsOpened: win.page = win.page === 1 ? 0 : 1
+            }
+
+            Item {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+
         StackLayout {
             anchors.fill: parent
             anchors.margins: 16
@@ -109,34 +129,6 @@ ApplicationWindow {
 
             ColumnLayout {
                 spacing: 12
-
-                // Only the way to the settings; everything else is in the composer.
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 32
-                    Item { Layout.fillWidth: true }
-                    IconButton {
-                        id: gearButton
-                        objectName: "gearButton"
-                        Accessible.name: qsTr("Settings")
-                        onClicked: win.page = 1
-                        ToolTip.visible: hovered
-                        ToolTip.text: qsTr("Settings (Ctrl+,)")
-                        ToolTip.delay: 600
-                        color: win.secondary
-                        rows: ["....###....",
-                               ".##.###.##.",
-                               ".#########.",
-                               "..###.###..",
-                               "####...####",
-                               "###.....###",
-                               "####...####",
-                               "..###.###..",
-                               ".#########.",
-                               ".##.###.##.",
-                               "....###...."]
-                    }
-                }
 
                 Item {
                     Layout.fillWidth: true
@@ -349,32 +341,6 @@ ApplicationWindow {
                                 onClicked: { messageField.text = modelData; messageField.forceActiveFocus() }
                             }
                         }
-
-                        // Earlier conversations, the newest few.
-                        Label {
-                            visible: backend.sessions.length > 0
-                            Layout.topMargin: 18
-                            Layout.leftMargin: 6
-                            text: qsTr("Recent")
-                            leftPadding: 4
-                            rightPadding: 4
-                            background: Rectangle { color: Qt.alpha(theme.background, 0.88) }
-                            font.family: theme.monoFamily
-                            font.weight: Font.DemiBold
-                            font.pixelSize: win.small
-                            color: win.tertiary
-                        }
-                        Repeater {
-                            model: backend.sessions.slice(0, 4)
-                            delegate: SessionRow {
-                                required property var modelData
-                                Layout.fillWidth: true
-                                title: modelData.title
-                                updated: modelData.updated
-                                onOpened: backend.openSession(modelData.id)
-                                onRemoved: backend.deleteSession(modelData.id)
-                            }
-                        }
                     }
                 }
 
@@ -508,17 +474,6 @@ ApplicationWindow {
                             secondary: win.secondary
                             tertiary: win.tertiary
                         }
-                        QuietButton {
-                            Layout.alignment: composer.multiline ? Qt.AlignBottom : Qt.AlignVCenter
-                            visible: transcript.count > 0
-                            text: qsTr("Clear")
-                            implicitHeight: 28
-                            enabled: !backend.busy
-                            onClicked: backend.clearConversation()
-                            ToolTip.visible: hovered
-                            ToolTip.text: qsTr("Clear conversation (Ctrl+N)")
-                            ToolTip.delay: 600
-                        }
                         ActionButton {
                             Layout.alignment: composer.multiline ? Qt.AlignBottom : Qt.AlignVCenter
                             id: sendButton
@@ -583,7 +538,8 @@ ApplicationWindow {
                 id: settings
                 secondary: win.secondary
                 tertiary: win.tertiary
-                onBack: win.page = 0
+            }
+        }
             }
         }
     }
@@ -613,7 +569,8 @@ ApplicationWindow {
             Label { text: qsTr("Ctrl+L  Change the workspace"); font.weight: Font.Normal }
             Label { text: qsTr("Ctrl+E  Allow or block file edits"); font.weight: Font.Normal }
             Label { text: qsTr("Ctrl+M  Choose the model"); font.weight: Font.Normal }
-            Label { text: qsTr("Ctrl+N  Clear conversation"); font.weight: Font.Normal }
+            Label { text: qsTr("Ctrl+N  New conversation"); font.weight: Font.Normal }
+            Label { text: qsTr("F2  Rename the conversation"); font.weight: Font.Normal }
             Label { text: qsTr("F1 or Ctrl+?  Show this help"); font.weight: Font.Normal }
             Label { text: qsTr("Ctrl+Q  Quit"); font.weight: Font.Normal }
         }

@@ -382,6 +382,11 @@ private slots:
             QCOMPARE(backend.sessions().size(), 1);
             id = backend.sessionId();
             QCOMPARE(backend.sessions().first().toMap().value("title").toString(), QString("Make me a timer"));
+            // A name the person gave is kept, even as the conversation goes on.
+            backend.renameSession(id, "  The timer  ");
+            QCOMPARE(backend.sessions().first().toMap().value("title").toString(), QString("The timer"));
+            backend.renameSession(id, "   ");
+            QCOMPARE(backend.sessions().first().toMap().value("title").toString(), QString("The timer"));
             // Clearing starts a new conversation; the old one stays.
             backend.clearConversation();
             QVERIFY(backend.messages().isEmpty());
@@ -401,6 +406,7 @@ private slots:
             QTRY_VERIFY_WITH_TIMEOUT(!backend.busy(), 3000);
             QCOMPARE(backend.sessions().size(), 1);
             QCOMPARE(backend.messages().size(), 4);
+            QCOMPARE(backend.sessions().first().toMap().value("title").toString(), QString("The timer"));
             backend.deleteSession(id);
             QVERIFY(backend.sessions().isEmpty());
         }
@@ -875,16 +881,16 @@ private slots:
         window->requestActivate();
         QVERIFY(QTest::qWaitForWindowActive(window));
 
-        // The gear's hover square is the icon plus an even margin: a square.
-        auto *gear = window->findChild<QQuickItem *>("gearButton");
-        QVERIFY(gear);
-        QCOMPARE(gear->width(), gear->height());
-        QCOMPARE(gear->width(), 22.0 + 2 * 7);
-        // The icon sits in the middle of that square, and moves a pixel when pressed.
-        auto *glyph = gear->findChild<QQuickItem *>("glyph");
-        QVERIFY(glyph);
-        QCOMPARE(glyph->x(), 7.0);
-        QCOMPARE(glyph->y(), 7.0);
+        // The sidebar holds the way to a new conversation and to the settings.
+        auto *sidebar = window->findChild<QQuickItem *>("sidebar");
+        QVERIFY(sidebar);
+        auto *settingsNav = window->findChild<QQuickItem *>("settingsNav");
+        QVERIFY(settingsNav);
+        QVERIFY(window->findChild<QQuickItem *>("newConversation"));
+        QTest::mouseClick(window, Qt::LeftButton, {}, settingsNav->mapToScene(QPointF(20, 10)).toPoint());
+        QTRY_COMPARE(window->property("page").toInt(), 1);
+        QTest::mouseClick(window, Qt::LeftButton, {}, settingsNav->mapToScene(QPointF(20, 10)).toPoint());
+        QTRY_COMPARE(window->property("page").toInt(), 0);
 
         auto *help = window->findChild<QObject *>("help");
         QTest::keyClick(window, Qt::Key_F1);

@@ -7,7 +7,6 @@ Item {
     id: page
     property color secondary: theme.foreground
     property color tertiary: theme.foreground
-    signal back()
 
     function focusFolder() { folderField.forceActiveFocus(); folderField.selectAll() }
 
@@ -27,10 +26,6 @@ Item {
                 font.pixelSize: theme.textSize * 1.8
                 font.weight: Font.Medium
                 font.letterSpacing: -0.4
-            }
-            ActionButton {
-                text: qsTr("Back to chat")
-                onClicked: page.back()
             }
         }
 
