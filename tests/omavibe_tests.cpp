@@ -276,7 +276,9 @@ private slots:
             const QByteArray edit = args.readAll();
             QVERIFY(edit.contains("--permission-mode acceptEdits"));
             QVERIFY(edit.contains("--allowedTools"));
-            QVERIFY(edit.contains("Bash(cmake:*)"));
+            // It may build, but not install: that is the launcher button's job.
+            QVERIFY(edit.contains("Bash(cmake --build:*)"));
+            QVERIFY(!edit.contains("Bash(cmake:*)"));
         }
         qputenv("PATH", oldPath);
     }

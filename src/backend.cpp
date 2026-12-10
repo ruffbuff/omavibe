@@ -248,7 +248,7 @@ QString Backend::promptFor(const QString &message) const {
 // in a headless run, which is the point.
 QStringList Backend::claudeAllowedTools() const {
     QStringList tools{"Bash(cd:*)", "Bash(mkdir:*)", "Bash(cp:*)", "Bash(ls:*)", "Bash(ss:*)", "Bash(git:*)",
-                      "Bash(cmake:*)", "Bash(node --check:*)", "Bash(bin/build:*)", "Bash(bin/test:*)", "Bash(./bin/build:*)",
+                      "Bash(cmake -S:*)", "Bash(cmake --build:*)", "Bash(node --check:*)", "Bash(bin/build:*)", "Bash(bin/test:*)", "Bash(./bin/build:*)",
                       "Bash(./bin/test:*)", "Bash(omarchy agent look:*)", "Bash(/usr/lib/qt6/bin/qmllint:*)",
                       "Bash(" + skillsDirectory() + "/omarchy-make-app/scaffold:*)",
                       // The screenshot `omarchy agent look` saves, so it can check its own layout.

@@ -38,9 +38,10 @@ Rules every Omarchy app keeps:
 
 Check each change, then finish:
 - `/usr/lib/qt6/bin/qmllint --unqualified disable src/*.qml` before building; fix every warning except the `layoutDirection` one.
-- `bin/build`, then `bin/test`.
-- Look at it: `omarchy agent look app -- ./build/<name>` prints a screenshot path; open the image and fix anything cut off or overlapping. Repeat with `--theme catppuccin-latte`, `--language da`, `--language ar`, and `--keys "F1"` for dialogs. Never run the app binary itself: its window never closes.
-- `cmake --install build --prefix ~/.local` puts it in the app launcher (Super+Space). Commit with `git add -A && git commit`.
+- `bin/build`, then `bin/test`. Run `bin/test` after each piece, not after every small edit.
+- Look at it: `omarchy agent look app -- ./build/<name>` prints a screenshot path; open the image and fix anything cut off or overlapping. Repeat with `--theme catppuccin-latte`, `--language da`, `--language ar`, and `--keys "F1"` for dialogs. Never run the app binary itself: its window never closes. If you change the layout after a look, look again; do not report a layout you have not seen.
+- Commit with `git add -A && git commit`. Do not run `cmake --install`: the person adds the app to the launcher with a button in Omavibe, and it must not touch their home folder before they ask.
+- When you stop, Omavibe runs `qmllint`, `bin/test` and four looks itself (default, light theme, Danish, Arabic) and sends you what failed, so leave the project building with its tests green.
 - If `cmake` is missing: `omarchy-pkg-add base-devel cmake qt6-base qt6-declarative qt6-multimedia qt6-svg qt6-wayland ffmpeg`.
 
 ## B. Web app
@@ -95,4 +96,4 @@ A bar widget, popup card, or panel written in QML: read `{{skills}}/omarchy-make
 - Prefer small incremental changes and do not rewrite what you were not asked to change.
 - Run commands one at a time; do not chain them with `;` or `&&` except `cd <name> && …`.
 - If you cannot write files or run commands because the chat is read-only, say what you would do and tell the user to switch on "Can edit files" (Ctrl+E), then send the request again.
-- Finish with what exists now, where it is, how to open it, and its shortcuts, in a few lines.
+- Finish with what exists now, where it is, and its shortcuts, in a few lines. Omavibe shows a button to run it (and "Add to launcher" for an app), so do not tell the person to install or launch it by hand. Say plainly what you did not verify.
