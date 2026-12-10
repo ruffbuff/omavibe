@@ -10,6 +10,7 @@ Omachat is a small Omarchy-native chat window for the coding agent already conne
 - Answers are shown as Markdown with spaced paragraphs and lists, and fenced code in its own block with a Copy button.
 - When the agent builds something, a button starts it: it runs a native app, installs and opens a web app (running its `install.sh`), or plays a game in Game Vibes.
 - The workspace is chosen in Settings, through the desktop's folder chooser, and remembered.
+- A looping ASCII background behind the chat (a moon over a meadow, a vortex), chosen in Settings. It is loaded a moment after the window appears, plays while the agent works (or always, if asked), and is veiled with the theme's own background so text reads on dark and light themes. Any `.mp4` put in `share/backgrounds/` is offered too.
 - Shows what the agent is doing: each step (reading, editing, running a command) as a quiet line in the chat, the current one next to a spinner and a timer, and a desktop notification when a long answer is ready while the window is in the background.
 - With "Can edit files" on, Claude may also run a short allowlist of commands (scaffold, cmake, `bin/build`, `bin/test`, `omarchy agent look`, git).
 - Runs `codex exec --json` in the selected project directory.
@@ -41,3 +42,7 @@ The app follows the current Omarchy theme, language, window rounding and text si
 | `Ctrl+Q` / `Ctrl+W` | Quit |
 
 The package will eventually live in `omacom/omarchy-pkgs`; this repository intentionally has no `PKGBUILD`.
+
+## Credits
+
+The ASCII loops were rendered with [living-ascii](https://github.com/yusen-dev/living-ascii) by yusen-dev (MIT) from original artwork; see `scripts/backgrounds/`.

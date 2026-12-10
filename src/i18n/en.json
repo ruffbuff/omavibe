@@ -85,5 +85,11 @@
   "Set in the agent: %1": "Set in the agent: %1",
   "Settings (Ctrl+,)": "Settings (Ctrl+,)",
   "Ultra": "Ultra",
-  "What the agent is set to use": "What the agent is set to use"
+  "What the agent is set to use": "What the agent is set to use",
+  "A looping ASCII picture behind the chat. It moves while the agent works.": "A looping ASCII picture behind the chat. It moves while the agent works.",
+  "Always moving": "Always moving",
+  "Background": "Background",
+  "Moon over the meadow": "Moon over the meadow",
+  "None": "None",
+  "Vortex": "Vortex"
 }

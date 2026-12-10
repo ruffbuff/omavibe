@@ -8,6 +8,8 @@ Button {
     id: control
 
     property bool primary: false
+    // 32 on its own; 28 in a bar of chips, so they all stand on one line.
+    property int controlHeight: 32
 
     leftPadding: 14
     rightPadding: 14
@@ -31,7 +33,7 @@ Button {
 
     background: Rectangle {
         implicitWidth: 72
-        implicitHeight: 32
+        implicitHeight: control.controlHeight
         radius: Math.min(4, theme.radius)
         color: control.primary && control.enabled
             ? Qt.darker(theme.accent, control.down ? 1.2 : control.hovered ? 1.08 : 1)

@@ -77,6 +77,48 @@ Item {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
+            visible: backgrounds.entries.length > 0
+            Label { text: qsTr("Background"); font.bold: true }
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("A looping ASCII picture behind the chat. It moves while the agent works.")
+                color: page.secondary
+                wrapMode: Text.Wrap
+            }
+            Flow {
+                Layout.fillWidth: true
+                spacing: 6
+                Chip {
+                    objectName: "backgroundOff"
+                    text: qsTr("None")
+                    active: backgrounds.current === ""
+                    onClicked: backgrounds.current = ""
+                }
+                Repeater {
+                    model: backgrounds.entries
+                    delegate: Chip {
+                        required property var modelData
+                        text: modelData.name
+                        active: backgrounds.current === modelData.id
+                        onClicked: backgrounds.current = modelData.id
+                    }
+                }
+            }
+            Chip {
+                Layout.topMargin: 4
+                text: qsTr("Always moving")
+                dot: true
+                active: backgrounds.always
+                enabled: backgrounds.current !== ""
+                onClicked: backgrounds.always = !backgrounds.always
+            }
+        }
+
+        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: theme.tint(theme.foreground, 0.1) }
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 6
             Label { text: qsTr("Permissions"); font.bold: true }
             Chip {
                 id: editChip

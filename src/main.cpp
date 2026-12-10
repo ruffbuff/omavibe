@@ -11,6 +11,7 @@
 #include <QUrl>
 
 #include "backend.h"
+#include "backgrounds.h"
 #include "markdown.h"
 #include "theme.h"
 #include "translator.h"
@@ -36,6 +37,7 @@ int main(int argc, char *argv[]) {
     Theme theme;
     Backend backend;
     Markdown markdown;
+    Backgrounds backgrounds;
 
     QQmlApplicationEngine engine;
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
@@ -43,6 +45,7 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty("theme", &theme);
     engine.rootContext()->setContextProperty("backend", &backend);
     engine.rootContext()->setContextProperty("markdown", &markdown);
+    engine.rootContext()->setContextProperty("backgrounds", &backgrounds);
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;

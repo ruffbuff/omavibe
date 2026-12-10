@@ -17,6 +17,7 @@
 #include <QtTest>
 
 #include "backend.h"
+#include "backgrounds.h"
 #include "markdown.h"
 #include "theme.h"
 #include "translator.h"
@@ -457,6 +458,37 @@ private slots:
         qputenv("PATH", oldPath);
     }
 
+    void backgroundsAreFoundChosenAndRemembered() {
+        QTemporaryDir dir;
+        QVERIFY(write(dir.filePath("moon.mp4"), "x"));
+        QVERIFY(write(dir.filePath("vortex.mp4"), "x"));
+        QVERIFY(write(dir.filePath("notes.txt"), "x"));
+        {
+            Backgrounds backgrounds(dir.path());
+            QCOMPARE(backgrounds.entries().size(), 2);
+            // Out of the box the first one is shown.
+            QCOMPARE(backgrounds.current(), QString("moon"));
+            QVERIFY(backgrounds.currentUrl().endsWith("moon.mp4"));
+            backgrounds.setCurrent("nonsense");
+            QCOMPARE(backgrounds.current(), QString("moon"));
+            backgrounds.setCurrent("vortex");
+            backgrounds.setAlways(true);
+        }
+        {
+            Backgrounds again(dir.path());
+            QCOMPARE(again.current(), QString("vortex"));
+            QVERIFY(again.always());
+            // Choosing none is remembered as none, not as "never chose".
+            again.setCurrent("");
+        }
+        Backgrounds third(dir.path());
+        QVERIFY(third.current().isEmpty());
+        QVERIFY(third.currentUrl().isEmpty());
+        // No folder, no entries, nothing to show.
+        QTemporaryDir empty;
+        QVERIFY(Backgrounds(empty.path()).entries().isEmpty());
+    }
+
     void themeFallsBack() {
         QTemporaryDir dir;
         Theme theme(dir.path());
@@ -687,6 +719,9 @@ private slots:
         Backend backend;
         // Outlives the engine: QML runs delayed calls into it while it is torn down.
         Markdown markdown;
+        // No videos in the test, so Qt Multimedia is never started.
+        QTemporaryDir noBackgrounds;
+        Backgrounds backgrounds(noBackgrounds.path());
 
         QQmlApplicationEngine engine;
         QStringList warnings;
@@ -698,6 +733,7 @@ private slots:
         engine.rootContext()->setContextProperty("theme", &theme);
         engine.rootContext()->setContextProperty("backend", &backend);
         engine.rootContext()->setContextProperty("markdown", &markdown);
+        engine.rootContext()->setContextProperty("backgrounds", &backgrounds);
         engine.load(QUrl("qrc:/Main.qml"));
         QVERIFY(!engine.rootObjects().isEmpty());
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());

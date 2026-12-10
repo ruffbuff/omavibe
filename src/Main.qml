@@ -80,6 +80,27 @@ ApplicationWindow {
         return m + ":" + (s < 10 ? "0" : "") + s
     }
 
+    // The ASCII video behind the chat. Only loaded when one is chosen, and
+    // a moment after the window is up: Qt Multimedia takes a few hundred
+    // milliseconds to start, and the window should not wait for it. It fades
+    // in once its first frame is ready and plays while the agent works.
+    property bool backdropAllowed: false
+    Timer { interval: 30; running: true; onTriggered: win.backdropAllowed = true }
+    Loader {
+        id: backdrop
+        anchors.fill: parent
+        active: win.backdropAllowed && backgrounds.currentUrl !== ""
+        property bool videoReady: false
+        opacity: videoReady ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 600 } }
+        sourceComponent: BackgroundVideo {
+            source: backgrounds.currentUrl
+            playing: win.active && (backgrounds.always || backend.busy)
+            veil: transcript.count > 0 || win.page === 1 ? 0.9 : 0.7
+            onReadyChanged: backdrop.videoReady = ready
+        }
+    }
+
     Item {
         anchors.fill: parent
         LayoutMirroring.enabled: win.rightToLeft
@@ -98,11 +119,9 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 32
                     Item { Layout.fillWidth: true }
-                    QuietButton {
+                    IconButton {
                         id: gearButton
                         objectName: "gearButton"
-                        implicitWidth: 36
-                        implicitHeight: 32
                         Accessible.name: qsTr("Settings")
                         onClicked: win.page = 1
                         ToolTip.visible: hovered
@@ -365,26 +384,35 @@ ApplicationWindow {
                     }
                 }
 
-                // The composer: what to build on top, and under it what the agent
-                // may do, which model it is, and the send button.
+                // The composer, one row: what to build, then what the agent may do,
+                // which model it is, and the send button. It grows upward with a
+                // longer message.
                 Rectangle {
+                    id: composer
                     Layout.alignment: Qt.AlignHCenter
                     Layout.fillWidth: true
                     Layout.maximumWidth: win.columnWidth
-                    Layout.preferredHeight: composerColumn.implicitHeight + 20
+                    Layout.preferredHeight: composerColumn.implicitHeight + 16
                     radius: theme.radius
                     color: win.surface
                     border.color: messageField.activeFocus ? theme.accent : win.line
 
-                    ColumnLayout {
+                    // On one line everything shares a centre; a longer message grows
+                    // upward and the controls stay at the bottom edge.
+                    readonly property bool multiline: messageField.contentHeight > win.chatSize * 2.2
+                    RowLayout {
                         id: composerColumn
                         anchors.fill: parent
-                        anchors.margins: 10
+                        anchors.topMargin: 8
+                        anchors.bottomMargin: 8
+                        anchors.leftMargin: 10
+                        anchors.rightMargin: 8
                         spacing: 6
 
                         ScrollView {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: Math.max(30, Math.min(messageField.implicitHeight, theme.textSize * 9))
+                            Layout.alignment: composer.multiline ? Qt.AlignBottom : Qt.AlignVCenter
+                            Layout.preferredHeight: Math.max(28, Math.min(messageField.contentHeight + 8, theme.textSize * 9))
                             clip: true
 
                             TextArea {
@@ -398,13 +426,15 @@ ApplicationWindow {
                                 color: theme.foreground
                                 background: Item {}
                                 padding: 4
+                                leftPadding: 2
+                                verticalAlignment: TextEdit.AlignVCenter
                                 font.pixelSize: win.chatSize
                                 Accessible.name: qsTr("Describe what you want to build…")
                                 Component.onCompleted: forceActiveFocus()
                                 Label {
                                     visible: messageField.text.length === 0 && messageField.preeditText.length === 0
                                     x: messageField.leftPadding
-                                    y: messageField.topPadding
+                                    y: (messageField.height - height) / 2
                                     width: messageField.width - messageField.leftPadding - messageField.rightPadding
                                     text: backend.agentAvailable ? qsTr("Describe what you want to build…") : backend.status
                                     color: win.secondary
@@ -423,45 +453,46 @@ ApplicationWindow {
                             }
                         }
 
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 6
 
-                            Chip {
-                                id: editChip
-                                objectName: "editChip"
-                                text: qsTr("Can edit files")
-                                dot: true
-                                active: backend.canEdit
-                                enabled: !backend.busy
-                                onClicked: backend.canEdit = !backend.canEdit
-                                ToolTip.visible: hovered
-                                ToolTip.text: qsTr("Let the agent change files in the workspace (Ctrl+E)")
-                                ToolTip.delay: 600
-                            }
-                            ModelPicker {
-                                id: modelPicker
-                                secondary: win.secondary
-                                tertiary: win.tertiary
-                            }
-                            Item { Layout.fillWidth: true }
-                            QuietButton {
-                                visible: transcript.count > 0
-                                text: qsTr("Clear")
-                                enabled: !backend.busy
-                                onClicked: backend.clearConversation()
-                                ToolTip.visible: hovered
-                                ToolTip.text: qsTr("Clear conversation (Ctrl+N)")
-                                ToolTip.delay: 600
-                            }
-                            ActionButton {
-                                id: sendButton
-                                objectName: "sendButton"
-                                primary: true
-                                enabled: backend.busy || (backend.agentAvailable && messageField.text.trim() !== "")
-                                text: backend.busy ? qsTr("Stop") : qsTr("Send")
-                                onClicked: backend.busy ? backend.stop() : win.send()
-                            }
+                        Chip {
+                            Layout.alignment: composer.multiline ? Qt.AlignBottom : Qt.AlignVCenter
+                            id: editChip
+                            objectName: "editChip"
+                            text: qsTr("Can edit files")
+                            dot: true
+                            active: backend.canEdit
+                            enabled: !backend.busy
+                            onClicked: backend.canEdit = !backend.canEdit
+                            ToolTip.visible: hovered
+                            ToolTip.text: qsTr("Let the agent change files in the workspace (Ctrl+E)")
+                            ToolTip.delay: 600
+                        }
+                        ModelPicker {
+                            Layout.alignment: composer.multiline ? Qt.AlignBottom : Qt.AlignVCenter
+                            id: modelPicker
+                            secondary: win.secondary
+                            tertiary: win.tertiary
+                        }
+                        QuietButton {
+                            Layout.alignment: composer.multiline ? Qt.AlignBottom : Qt.AlignVCenter
+                            visible: transcript.count > 0
+                            text: qsTr("Clear")
+                            implicitHeight: 28
+                            enabled: !backend.busy
+                            onClicked: backend.clearConversation()
+                            ToolTip.visible: hovered
+                            ToolTip.text: qsTr("Clear conversation (Ctrl+N)")
+                            ToolTip.delay: 600
+                        }
+                        ActionButton {
+                            Layout.alignment: composer.multiline ? Qt.AlignBottom : Qt.AlignVCenter
+                            id: sendButton
+                            objectName: "sendButton"
+                            primary: true
+                            controlHeight: 28
+                            enabled: backend.busy || (backend.agentAvailable && messageField.text.trim() !== "")
+                            text: backend.busy ? qsTr("Stop") : qsTr("Send")
+                            onClicked: backend.busy ? backend.stop() : win.send()
                         }
                     }
                 }
