@@ -7,6 +7,9 @@ Omachat is a small Omarchy-native chat window for the coding agent already conne
 - Uses the selected agent from `omarchy-default-agent`.
 - Uses the active Codex account selected by Omarchy.
 - Briefs the agent up front (`src/knowledge/omarchy.md`, compiled into the binary) on how Omarchy apps, web apps and games are built, so it starts work instead of searching for documentation. Claude gets it as a system prompt, Codex as the start of the prompt.
+- Answers are shown as Markdown with spaced paragraphs and lists, and fenced code in its own block with a Copy button.
+- When the agent builds something, a button starts it: it runs a native app, installs and opens a web app (running its `install.sh`), or plays a game in Game Vibes.
+- The workspace is chosen in Settings, through the desktop's folder chooser, and remembered.
 - Shows what the agent is doing: each step (reading, editing, running a command) as a quiet line in the chat, the current one next to a spinner and a timer, and a desktop notification when a long answer is ready while the window is in the background.
 - With "Can edit files" on, Claude may also run a short allowlist of commands (scaffold, cmake, `bin/build`, `bin/test`, `omarchy agent look`, git).
 - Runs `codex exec --json` in the selected project directory.
@@ -27,7 +30,9 @@ The app follows the current Omarchy theme, language, window rounding and text si
 | `Enter` | Send the message |
 | `Shift+Enter` | New line |
 | `Esc` | Stop the answer |
-| `Ctrl+L` | Focus the project folder |
+| `Ctrl+Enter` | Run, open or install what the agent just built |
+| `Ctrl+,` | Settings (workspace, permissions, agent) |
+| `Ctrl+L` | Change the workspace |
 | `Ctrl+E` | Allow or block file edits |
 | `Ctrl+N` | Clear the conversation |
 | `F1` or `Ctrl+?` | Show shortcuts |

@@ -16,6 +16,7 @@
 #include <QtTest>
 
 #include "backend.h"
+#include "markdown.h"
 #include "theme.h"
 #include "translator.h"
 
@@ -169,7 +170,11 @@ class OmachatTests : public QObject {
     Q_OBJECT
 
 private slots:
-    void initTestCase() { QQuickStyle::setStyle("Material"); }
+    void initTestCase() {
+        QQuickStyle::setStyle("Material");
+        // The remembered workspace goes to a test location, never the user's.
+        QStandardPaths::setTestModeEnabled(true);
+    }
 
     void backendStartsWithProjectAndNoConversation() {
         Backend backend;
@@ -357,6 +362,50 @@ private slots:
         backend.sendMessage(prompt);
         QTRY_VERIFY_WITH_TIMEOUT(!backend.busy(), 900000);
         qInfo() << "status:" << backend.status();
+    }
+
+    void markdownSplitsOutFencedCode() {
+        Markdown markdown;
+        const QVariantList parts = markdown.blocks("Run:\n\n```bash\nbin/test\n```\n\nDone.\n```\nunfinished");
+        QCOMPARE(parts.size(), 4);
+        QCOMPARE(parts.at(0).toMap().value("text").toString(), QString("Run:"));
+        QVERIFY(parts.at(1).toMap().value("code").toBool());
+        QCOMPARE(parts.at(1).toMap().value("language").toString(), QString("bash"));
+        QCOMPARE(parts.at(1).toMap().value("text").toString(), QString("bin/test"));
+        QVERIFY(!parts.at(2).toMap().value("code").toBool());
+        // A fence still open is code being written, and is shown as code.
+        QVERIFY(parts.at(3).toMap().value("code").toBool());
+    }
+
+    void backendFindsWhatTheAgentBuilt() {
+        QTemporaryDir dir, workspace;
+        QVERIFY(QDir(workspace.path()).mkpath("tally"));
+        QVERIFY(write(workspace.filePath("tally/install.sh"), "name=\"tally\"; title=\"Tally\"; port=8744\n"));
+        QVERIFY(write(dir.filePath("omarchy-default-agent"), "#!/bin/sh\nprintf 'claude\\n'\n"));
+        QVERIFY(write(dir.filePath("claude"),
+                      "#!/bin/sh\necho '{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"tool_use\",\"name\":\"Write\","
+                      "\"input\":{\"file_path\":\"" + workspace.filePath("tally/install.sh").toUtf8()
+                          + "\"}},{\"type\":\"text\",\"text\":\"Built\"}]}}'\n"));
+        for (const char *name : {"omarchy-default-agent", "claude"})
+            QVERIFY(QFile::setPermissions(dir.filePath(name), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        const QByteArray oldPath = qgetenv("PATH");
+        qputenv("PATH", dir.path().toLocal8Bit() + ":" + oldPath);
+        {
+            Backend backend;
+            QTRY_VERIFY_WITH_TIMEOUT(backend.agentAvailable(), 3000);
+            backend.setProjectPath(workspace.path());
+            QVERIFY(backend.artifact().isEmpty());
+            backend.sendMessage("Build it");
+            QTRY_VERIFY_WITH_TIMEOUT(!backend.busy(), 3000);
+            const QVariantMap artifact = backend.artifact();
+            QCOMPARE(artifact.value("kind").toString(), QString("webapp"));
+            QCOMPARE(artifact.value("port").toString(), QString("8744"));
+            QCOMPARE(artifact.value("dir").toString(), workspace.filePath("tally"));
+            QVERIFY(artifact.value("label").toString().contains("Tally"));
+            backend.clearConversation();
+            QVERIFY(backend.artifact().isEmpty());
+        }
+        qputenv("PATH", oldPath);
     }
 
     void themeFallsBack() {
@@ -552,15 +601,23 @@ private slots:
     void windowLoadsAndAnswersTheKeyboard() {
         // A temp language and theme, so the test never depends on the desktop's.
         QTemporaryDir dir;
+        // A web app the fake agent "writes", so the launch button has something to start.
+        QTemporaryDir workspace;
+        QVERIFY(QDir(workspace.path()).mkpath("tally"));
+        QVERIFY(write(workspace.filePath("tally/install.sh"), "title=\"Tally\"; port=8744\n"));
         // A fake agent that answers in Markdown, so the chat can be driven.
         QVERIFY(write(dir.filePath("omarchy-default-agent"), "#!/bin/sh\nprintf 'claude\\n'\n"));
         QVERIFY(write(dir.filePath("claude"),
                       "#!/bin/sh\necho '{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":"
                       "\"I will scaffold it first.\"},{\"type\":\"tool_use\",\"name\":\"Bash\",\"input\":{\"command\":\"mkdir tally\"}},"
-                      "{\"type\":\"tool_use\",\"name\":\"Read\",\"input\":{\"file_path\":\"src/main.cpp\"}}]}}'\n"
+                      "{\"type\":\"tool_use\",\"name\":\"Read\",\"input\":{\"file_path\":\"src/main.cpp\"}},"
+                      "{\"type\":\"tool_use\",\"name\":\"Write\",\"input\":{\"file_path\":\"" + workspace.filePath("tally/install.sh").toUtf8()
+                          + "\"}}]}}'\n"
                       "sleep " + QByteArray(qEnvironmentVariableIsSet("OMACHAT_TEST_SHOT_BUSY") ? "3" : "0") + "\n"
-                      "echo '{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":"
-                      "\"## Plan\\n\\n- **Scaffold** the app\\n- Run `bin/test`\"}]}}'\n"));
+                      + (qEnvironmentVariableIsSet("OMACHAT_TEST_ANSWER")
+                             ? "cat '" + qgetenv("OMACHAT_TEST_ANSWER") + "'\n"
+                             : QByteArray("echo '{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":"
+                                          "\"## Plan\\n\\n- **Scaffold** the app\\n- Run `bin/test`\"}]}}'\n"))));
         for (const char *name : {"omarchy-default-agent", "claude"})
             QVERIFY(QFile::setPermissions(dir.filePath(name), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
         const QByteArray oldPath = qgetenv("PATH");
@@ -569,6 +626,8 @@ private slots:
         QCoreApplication::installTranslator(&translator);
         Theme theme(dir.path());
         Backend backend;
+        // Outlives the engine: QML runs delayed calls into it while it is torn down.
+        Markdown markdown;
 
         QQmlApplicationEngine engine;
         QStringList warnings;
@@ -579,6 +638,7 @@ private slots:
         engine.rootContext()->setContextProperty("translator", &translator);
         engine.rootContext()->setContextProperty("theme", &theme);
         engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("markdown", &markdown);
         engine.load(QUrl("qrc:/Main.qml"));
         QVERIFY(!engine.rootObjects().isEmpty());
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
@@ -596,6 +656,7 @@ private slots:
 
         // Enter sends, Shift+Enter only starts a new line.
         QTRY_VERIFY_WITH_TIMEOUT(backend.agentAvailable(), 3000);
+        backend.setProjectPath(workspace.path());
         auto *field = window->findChild<QObject *>("messageField");
         QVERIFY(field);
         field->setProperty("focus", true);
@@ -614,11 +675,24 @@ private slots:
         }
         QTRY_VERIFY_WITH_TIMEOUT(!backend.busy() && backend.messages().last().toMap().value("role") == "assistant", 6000);
         QCOMPARE(backend.messages().first().toMap().value("text").toString(), QString("Make an app\nnow"));
-        // The text, two steps, and the answer after them.
-        QCOMPARE(backend.messages().size(), 5);
+        // The question, the text, three steps, and the answer after them.
+        QCOMPARE(backend.messages().size(), 6);
         QVERIFY(field->property("text").toString().isEmpty());
+        // What it built gets a button that starts it.
+        auto *bar = window->findChild<QObject *>("artifactBar");
+        QTRY_VERIFY(bar && bar->property("visible").toBool());
+        auto *launch = window->findChild<QObject *>("launchButton");
+        QVERIFY(launch && launch->property("text").toString().contains("Tally"));
         if (const QString shot = qEnvironmentVariable("OMACHAT_TEST_SHOT"); !shot.isEmpty())
             window->grabWindow().save(shot);
+
+        // The settings hold the workspace: Ctrl+, opens them, Esc goes back.
+        QTest::keyClick(window, Qt::Key_Comma, Qt::ControlModifier);
+        QTRY_COMPARE(window->property("page").toInt(), 1);
+        if (const QString shot = qEnvironmentVariable("OMACHAT_TEST_SHOT_SETTINGS"); !shot.isEmpty())
+            window->grabWindow().save(shot);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_COMPARE(window->property("page").toInt(), 0);
 
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);

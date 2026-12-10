@@ -2,6 +2,11 @@
     <qresource prefix="/">
         <file alias="Main.qml">Main.qml</file>
         <file alias="knowledge/omarchy.md">knowledge/omarchy.md</file>
+        <file alias="MessageText.qml">MessageText.qml</file>
+        <file alias="CodeBlock.qml">CodeBlock.qml</file>
+        <file alias="AccentButton.qml">AccentButton.qml</file>
+        <file alias="OutlineButton.qml">OutlineButton.qml</file>
+        <file alias="SettingsPage.qml">SettingsPage.qml</file>
         <file alias="omachat.svg">../share/omachat.svg</file>
         <file alias="i18n/en.json">i18n/en.json</file>
         <file alias="i18n/da.json">i18n/da.json</file>

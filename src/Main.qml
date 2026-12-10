@@ -28,17 +28,25 @@ ApplicationWindow {
     readonly property color secondary: Qt.alpha(theme.foreground, 0.72)
     readonly property color tertiary: Qt.alpha(theme.foreground, 0.55)
     readonly property color danger: theme.colors.red || theme.accent
-    readonly property int small: Math.min(4, theme.radius)
-    readonly property int small2: theme.textSize - 1
+    readonly property int small: theme.textSize - 1
+    // Long answers are read, so the chat is a step larger than the controls.
+    readonly property int chatSize: theme.textSize + 1
     // The transcript and composer share one readable column.
     readonly property int columnWidth: 820
+    // 0 is the chat, 1 the settings.
+    property int page: 0
     // Follow new text only while the reader is at the bottom.
     property bool following: true
 
-    Shortcut { sequence: "Ctrl+L"; onActivated: projectField.forceActiveFocus() }
+    Shortcut { sequence: "Ctrl+,"; onActivated: win.page = win.page === 0 ? 1 : 0 }
+    Shortcut { sequence: "Ctrl+L"; onActivated: { win.page = 1; settings.focusFolder() } }
     Shortcut { sequence: "Ctrl+E"; enabled: !backend.busy; onActivated: backend.canEdit = !backend.canEdit }
     Shortcut { sequence: "Ctrl+N"; enabled: !backend.busy; onActivated: backend.clearConversation() }
-    Shortcut { sequence: "Escape"; enabled: backend.busy; onActivated: backend.stop() }
+    Shortcut { sequence: "Ctrl+Return"; enabled: win.page === 0 && backend.artifact.label !== undefined && !backend.busy
+               onActivated: backend.launchArtifact() }
+    // Esc leaves the settings first, then stops a running answer.
+    Shortcut { sequence: "Escape"; enabled: win.page === 1; onActivated: win.page = 0 }
+    Shortcut { sequence: "Escape"; enabled: win.page === 0 && backend.busy; onActivated: backend.stop() }
     // One key each: `omarchy agent look --keys` matches a single `sequence`.
     Shortcut { sequence: "F1"; onActivated: help.opened ? help.close() : help.open() }
     Shortcut { sequence: "Ctrl+?"; onActivated: help.opened ? help.close() : help.open() }
@@ -53,16 +61,6 @@ ApplicationWindow {
         messageField.clear()
     }
 
-    Connections {
-        target: backend
-        function onMessagesChanged() { win.followEnd() }
-        function onBusyChanged() { win.followEnd() }
-    }
-
-    function followEnd() {
-        if (following)
-            Qt.callLater(transcript.positionViewAtEnd)
-    }
 
     // How long the current answer has been running, so a long task shows it is
     // alive and not stuck.
@@ -84,360 +82,417 @@ ApplicationWindow {
         LayoutMirroring.enabled: win.rightToLeft
         LayoutMirroring.childrenInherit: true
 
-        ColumnLayout {
+        StackLayout {
             anchors.fill: parent
             anchors.margins: 16
-            spacing: 12
+            currentIndex: win.page
 
-            // The one place the workspace and its permissions live.
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-
-                TextField {
-                    id: projectField
-                    objectName: "projectField"
-                    Layout.fillWidth: true
-                    text: backend.projectPath
-                    selectByMouse: true
-                    Accessible.name: qsTr("Workspace")
-                    leftPadding: 12
-                    rightPadding: 12
-                    topPadding: 8
-                    bottomPadding: 8
-                    // A plain field: Material's outlined one floats the
-                    // placeholder as a label, which a path bar doesn't need.
-                    background: Rectangle {
-                        radius: theme.radius
-                        color: win.surface
-                        border.color: projectField.activeFocus ? theme.accent : win.line
-                    }
-                    onAccepted: { backend.projectPath = text; messageField.forceActiveFocus() }
-                    onEditingFinished: backend.projectPath = text
-                    ToolTip.visible: hovered && !activeFocus
-                    ToolTip.text: qsTr("Project folder the agent works in")
-                    ToolTip.delay: 600
-                }
-
-                Switch {
-                    id: editSwitch
-                    objectName: "editSwitch"
-                    text: qsTr("Can edit files")
-                    checked: backend.canEdit
-                    enabled: !backend.busy
-                    onToggled: backend.canEdit = checked
-                    ToolTip.visible: hovered
-                    ToolTip.text: qsTr("Let the agent change files in the workspace")
-                    ToolTip.delay: 600
-                }
-
-                Button {
-                    text: qsTr("Clear")
-                    flat: true
-                    enabled: !backend.busy && transcript.count > 0
-                    Material.roundedScale: theme.radius
-                    onClicked: backend.clearConversation()
-                    ToolTip.visible: hovered
-                    ToolTip.text: qsTr("Clear conversation")
-                    ToolTip.delay: 600
-                }
-            }
-
-            Item {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-
-                ListView {
-                    id: transcript
-                    objectName: "transcript"
-                    anchors.top: parent.top
-                    anchors.bottom: parent.bottom
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: Math.min(parent.width, win.columnWidth)
-                    clip: true
-                    spacing: 0
-                    topMargin: 8
-                    bottomMargin: 8
-                    boundsBehavior: Flickable.StopAtBounds
-                    model: backend.messages
-                    ScrollBar.vertical: ScrollBar {}
-                    onMovementEnded: win.following = atYEnd
-
-                    // While the agent works: a spinner, what it is doing, and
-                    // for how long.
-                    footer: Item {
-                        width: transcript.width
-                        height: backend.busy ? 34 : 0
-                        visible: backend.busy
-                        Row {
-                            anchors.verticalCenter: parent.verticalCenter
-                            anchors.verticalCenterOffset: 4
-                            spacing: 8
-                            BusyIndicator {
-                                running: backend.busy
-                                width: 22
-                                height: 22
-                                padding: 2
-                            }
-                            Label {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: Math.min(implicitWidth, transcript.width - 90)
-                                text: backend.activity
-                                color: win.secondary
-                                elide: Text.ElideMiddle
-                            }
-                            Label {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: win.clock(win.seconds)
-                                color: win.tertiary
-                                font.pixelSize: win.small2
-                            }
-                        }
-                    }
-
-                    delegate: Item {
-                        id: row
-                        required property int index
-                        required property string role
-                        required property string text
-                        readonly property bool mine: role === "user"
-                        readonly property bool step: role === "step"
-                        // The step being done now is shown by the spinner row
-                        // below, not twice.
-                        readonly property bool current: step && backend.busy && index === transcript.count - 1
-                        width: transcript.width
-                        // Messages are far apart; the steps between them are close.
-                        height: current ? 0 : (mine ? bubble.height : content.height) + (step ? 6 : 18)
-                        visible: !current
-
-                        // Your messages sit in an accent bubble on the far side;
-                        // the agent's answer is plain text on the window.
-                        Rectangle {
-                            id: bubble
-                            visible: row.mine
-                            width: Math.min(row.width * 0.85, userText.implicitWidth + 28)
-                            height: userText.implicitHeight + 20
-                            x: row.width - width
-                            radius: theme.radius
-                            color: theme.accent
-                            TextEdit {
-                                id: userText
-                                anchors.centerIn: parent
-                                width: parent.width - 28
-                                text: row.text
-                                readOnly: true
-                                selectByMouse: true
-                                wrapMode: TextEdit.Wrap
-                                textFormat: TextEdit.PlainText
-                                color: theme.accentForeground
-                                selectionColor: theme.accentForeground
-                                selectedTextColor: theme.accent
-                                font: win.font
-                            }
-                        }
-
-                        Row {
-                            id: content
-                            visible: !row.mine
-                            width: parent.width
-                            height: visible ? (row.step ? stepText.implicitHeight : agentText.implicitHeight) : 0
-                            spacing: 10
-
-                            // An error is marked by a bar, not only by color.
-                            Rectangle {
-                                visible: row.role === "error"
-                                width: 3
-                                height: parent.height
-                                radius: 1
-                                color: win.danger
-                            }
-                            // What the agent did: one quiet line each.
-                            Label {
-                                id: stepText
-                                visible: row.step
-                                width: parent.width
-                                text: row.text
-                                color: win.tertiary
-                                font.pixelSize: win.small2
-                                elide: Text.ElideMiddle
-                            }
-                            TextEdit {
-                                id: agentText
-                                visible: !row.step
-                                width: parent.width - x
-                                text: row.text
-                                readOnly: true
-                                selectByMouse: true
-                                wrapMode: TextEdit.Wrap
-                                // Agents answer in Markdown; what they say about
-                                // files or errors stays plain.
-                                textFormat: row.role === "assistant" ? TextEdit.MarkdownText : TextEdit.PlainText
-                                color: row.role === "error" ? win.danger : theme.foreground
-                                selectionColor: theme.accent
-                                selectedTextColor: theme.accentForeground
-                                font: win.font
-                                onLinkActivated: link => Qt.openUrlExternally(link)
-                            }
-                        }
-                    }
-                }
-
-                // The empty state: one question and three ways to start.
-                ColumnLayout {
-                    anchors.centerIn: parent
-                    width: Math.min(parent.width - 32, 420)
-                    spacing: 6
-                    visible: transcript.count === 0
-
-                    Label {
-                        Layout.fillWidth: true
-                        Layout.bottomMargin: 10
-                        text: qsTr("What are we building?")
-                        font.pixelSize: theme.textSize * 2
-                        font.bold: true
-                        horizontalAlignment: Text.AlignHCenter
-                        wrapMode: Text.Wrap
-                    }
-                    Repeater {
-                        model: [qsTr("Make a new Omarchy app"), qsTr("Make an Omarchy web app"),
-                                qsTr("Review this project")]
-                        delegate: Button {
-                            required property string modelData
-                            id: starter
-                            Layout.fillWidth: true
-                            text: modelData
-                            flat: true
-                            enabled: backend.agentAvailable
-                            Material.roundedScale: theme.radius
-                            background: Rectangle {
-                                radius: theme.radius
-                                color: starter.hovered || starter.visualFocus ? win.line : win.surface
-                                border.color: starter.visualFocus ? theme.accent : win.line
-                                opacity: starter.enabled ? 1 : 0.5
-                            }
-                            onClicked: { messageField.text = modelData; messageField.forceActiveFocus() }
-                        }
-                    }
-                }
-            }
-
-            // The composer grows with what is typed, up to about six lines.
-            Rectangle {
-                Layout.alignment: Qt.AlignHCenter
-                Layout.fillWidth: true
-                Layout.maximumWidth: win.columnWidth
-                Layout.preferredHeight: Math.max(52, Math.min(messageField.implicitHeight, theme.textSize * 9) + 16)
-                radius: theme.radius
-                color: win.surface
-                border.color: messageField.activeFocus ? theme.accent : win.line
-
-                ScrollView {
-                    anchors.left: parent.left
-                    anchors.right: sendButton.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.margins: 8
-                    height: Math.min(messageField.implicitHeight, theme.textSize * 9)
-                    clip: true
-
-                    TextArea {
-                        id: messageField
-                        objectName: "messageField"
-                        // No placeholderText: Material's floats it above typed
-                        // text. The hint below is ours and hides when typing.
-                        wrapMode: TextEdit.Wrap
-                        enabled: backend.agentAvailable
-                        selectByMouse: true
-                        color: theme.foreground
-                        background: Item {}
-                        padding: 4
-                        Accessible.name: qsTr("Describe what you want to build…")
-                        Component.onCompleted: forceActiveFocus()
-                        Label {
-                            visible: messageField.text.length === 0 && messageField.preeditText.length === 0
-                            x: messageField.leftPadding
-                            y: messageField.topPadding
-                            width: messageField.width - messageField.leftPadding - messageField.rightPadding
-                            text: backend.agentAvailable ? qsTr("Describe what you want to build…") : backend.status
-                            color: win.secondary
-                            elide: Text.ElideRight
-                        }
-                        // Enter sends; Shift+Enter starts a new line.
-                        Keys.onReturnPressed: event => {
-                            if (event.modifiers & Qt.ShiftModifier) {
-                                event.accepted = false
-                            } else {
-                                win.send()
-                                event.accepted = true
-                            }
-                        }
-                    }
-                }
-
-                Button {
-                    id: sendButton
-                    objectName: "sendButton"
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    anchors.margins: 10
-                    implicitHeight: 32
-                    topInset: 0
-                    bottomInset: 0
-                    highlighted: true
-                    enabled: backend.busy || (backend.agentAvailable && messageField.text.trim() !== "")
-                    text: backend.busy ? qsTr("Stop") : qsTr("Send")
-                    Material.roundedScale: theme.radius
-                    onClicked: backend.busy ? backend.stop() : win.send()
-                    // Material's highlighted button ignores Material.foreground
-                    // and its fill is unreliable under a custom window color, so
-                    // the fill and the caption are ours: readable on any accent.
-                    background: Rectangle {
-                        radius: theme.radius
-                        color: sendButton.enabled ? theme.accent : win.line
-                        opacity: sendButton.down ? 0.8 : 1
-                    }
-                    contentItem: Label {
-                        text: sendButton.text
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                        font.bold: true
-                        color: sendButton.enabled ? theme.accentForeground : win.tertiary
-                    }
-                }
-            }
-
-            RowLayout {
-                Layout.alignment: Qt.AlignHCenter
-                Layout.fillWidth: true
-                Layout.maximumWidth: win.columnWidth
+            ColumnLayout {
                 spacing: 12
 
-                Rectangle {
-                    id: statusDot
-                    Layout.alignment: Qt.AlignVCenter
-                    Layout.preferredWidth: 8
-                    Layout.preferredHeight: 8
-                    radius: 4
-                    color: backend.busy ? theme.accent : backend.agentAvailable ? theme.colors.green || theme.accent : win.tertiary
-                    SequentialAnimation on opacity {
-                        running: backend.busy
-                        loops: Animation.Infinite
-                        NumberAnimation { to: 0.25; duration: 600 }
-                        NumberAnimation { to: 1; duration: 600 }
-                        onRunningChanged: if (!running) statusDot.opacity = 1
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 4
+
+                    // Where the agent works, a click away from changing it.
+                    Button {
+                        id: workspaceButton
+                        flat: true
+                        text: backend.projectPath.split("/").pop() || "/"
+                        Layout.maximumWidth: 280
+                        Material.roundedScale: theme.radius
+                        onClicked: { win.page = 1; settings.focusFolder() }
+                        ToolTip.visible: hovered
+                        ToolTip.text: backend.projectPath
+                        ToolTip.delay: 600
+                    }
+                    Item { Layout.fillWidth: true }
+                    Switch {
+                        text: qsTr("Can edit files")
+                        checked: backend.canEdit
+                        enabled: !backend.busy
+                        onToggled: backend.canEdit = checked
+                        ToolTip.visible: hovered
+                        ToolTip.text: qsTr("Let the agent change files in the workspace")
+                        ToolTip.delay: 600
+                    }
+                    Button {
+                        text: qsTr("Clear")
+                        flat: true
+                        enabled: !backend.busy && transcript.count > 0
+                        Material.roundedScale: theme.radius
+                        onClicked: backend.clearConversation()
+                        ToolTip.visible: hovered
+                        ToolTip.text: qsTr("Clear conversation")
+                        ToolTip.delay: 600
+                    }
+                    Button {
+                        text: qsTr("Settings")
+                        flat: true
+                        Material.roundedScale: theme.radius
+                        onClicked: win.page = 1
                     }
                 }
-                Label {
+
+                Item {
                     Layout.fillWidth: true
-                    text: backend.status
-                    color: win.secondary
-                    font.pixelSize: win.small2
-                    elide: Text.ElideRight
+                    Layout.fillHeight: true
+
+                    ListView {
+                        id: transcript
+                        objectName: "transcript"
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: Math.min(parent.width, win.columnWidth)
+                        clip: true
+                        spacing: 0
+                        topMargin: 8
+                        bottomMargin: 8
+                        boundsBehavior: Flickable.StopAtBounds
+                        model: backend.messages
+                        ScrollBar.vertical: ScrollBar {}
+                        onMovementEnded: win.following = atYEnd
+                        // Text grows as the agent writes: stay with it while the
+                        // reader is at the bottom.
+                        onContentHeightChanged: if (win.following) positionViewAtEnd()
+                        onHeightChanged: if (win.following) positionViewAtEnd()
+
+                        // While the agent works: a spinner, what it is doing,
+                        // and for how long.
+                        footer: Item {
+                            width: transcript.width
+                            height: backend.busy ? 34 : 0
+                            visible: backend.busy
+                            Row {
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.verticalCenterOffset: 4
+                                spacing: 8
+                                BusyIndicator {
+                                    running: backend.busy
+                                    width: 22
+                                    height: 22
+                                    padding: 2
+                                }
+                                Label {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Math.min(implicitWidth, transcript.width - 90)
+                                    text: backend.activity
+                                    color: win.secondary
+                                    elide: Text.ElideMiddle
+                                }
+                                Label {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: win.clock(win.seconds)
+                                    color: win.tertiary
+                                    font.pixelSize: win.small
+                                }
+                            }
+                        }
+
+                        delegate: Item {
+                            id: row
+                            required property int index
+                            required property string role
+                            required property string text
+                            readonly property bool mine: role === "user"
+                            readonly property bool step: role === "step"
+                            // The step being done now is shown by the spinner
+                            // row below, not twice.
+                            readonly property bool current: step && backend.busy && index === transcript.count - 1
+                            width: transcript.width
+                            // Messages are far apart; the steps between them are close.
+                            height: current ? 0 : (mine ? bubble.height : content.height) + (step ? 6 : 20)
+                            visible: !current
+
+                            // Your messages sit in an accent bubble on the far
+                            // side; the agent's answer is plain text on the window.
+                            Rectangle {
+                                id: bubble
+                                visible: row.mine
+                                width: Math.min(row.width * 0.85, userText.implicitWidth + 28)
+                                height: userText.implicitHeight + 20
+                                x: row.width - width
+                                radius: theme.radius
+                                color: theme.accent
+                                TextEdit {
+                                    id: userText
+                                    anchors.centerIn: parent
+                                    width: parent.width - 28
+                                    text: row.text
+                                    readOnly: true
+                                    selectByMouse: true
+                                    wrapMode: TextEdit.Wrap
+                                    textFormat: TextEdit.PlainText
+                                    color: theme.accentForeground
+                                    selectionColor: theme.accentForeground
+                                    selectedTextColor: theme.accent
+                                    font.pixelSize: win.chatSize
+                                }
+                            }
+
+                            Column {
+                                id: content
+                                visible: !row.mine
+                                width: parent.width
+
+                                // What the agent did: one quiet line each.
+                                Label {
+                                    visible: row.step
+                                    width: parent.width
+                                    text: row.text
+                                    color: win.tertiary
+                                    font.pixelSize: win.small
+                                    elide: Text.ElideMiddle
+                                }
+
+                                // The answer: prose and code blocks in order.
+                                Column {
+                                    id: answer
+                                    visible: row.role === "assistant"
+                                    width: parent.width
+                                    spacing: 10
+                                    Repeater {
+                                        model: row.role === "assistant" ? markdown.blocks(row.text) : []
+                                        delegate: Item {
+                                            id: piece
+                                            required property var modelData
+                                            width: answer.width
+                                            height: modelData.code ? code.height : prose.implicitHeight
+                                            MessageText {
+                                                id: prose
+                                                visible: !piece.modelData.code
+                                                width: parent.width
+                                                text: piece.modelData.code ? "" : piece.modelData.text
+                                                pixelSize: win.chatSize
+                                            }
+                                            CodeBlock {
+                                                id: code
+                                                visible: piece.modelData.code
+                                                width: parent.width
+                                                code: piece.modelData.code ? piece.modelData.text : ""
+                                                language: piece.modelData.language
+                                                pixelSize: win.chatSize
+                                                surface: win.surface
+                                                line: win.line
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // An error is marked by a bar, not only by color.
+                                Row {
+                                    visible: row.role === "error"
+                                    width: parent.width
+                                    spacing: 10
+                                    Rectangle {
+                                        width: 3
+                                        height: errorText.height
+                                        radius: 1
+                                        color: win.danger
+                                    }
+                                    MessageText {
+                                        id: errorText
+                                        width: parent.width - 13
+                                        text: row.role === "error" ? row.text : ""
+                                        markdownText: false
+                                        color: win.danger
+                                        pixelSize: win.chatSize
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // The empty state: one question and three ways to start.
+                    ColumnLayout {
+                        anchors.centerIn: parent
+                        width: Math.min(parent.width - 32, 420)
+                        spacing: 6
+                        visible: transcript.count === 0
+
+                        Label {
+                            Layout.fillWidth: true
+                            Layout.bottomMargin: 10
+                            text: qsTr("What are we building?")
+                            font.pixelSize: theme.textSize * 2
+                            font.bold: true
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.Wrap
+                        }
+                        Repeater {
+                            model: [qsTr("Make a new Omarchy app"), qsTr("Make an Omarchy web app"),
+                                    qsTr("Review this project")]
+                            delegate: Button {
+                                id: starter
+                                required property string modelData
+                                Layout.fillWidth: true
+                                text: modelData
+                                flat: true
+                                enabled: backend.agentAvailable
+                                Material.roundedScale: theme.radius
+                                background: Rectangle {
+                                    radius: theme.radius
+                                    color: starter.hovered || starter.visualFocus ? win.line : win.surface
+                                    border.color: starter.visualFocus ? theme.accent : win.line
+                                    opacity: starter.enabled ? 1 : 0.5
+                                }
+                                onClicked: { messageField.text = modelData; messageField.forceActiveFocus() }
+                            }
+                        }
+                    }
                 }
-                Label {
-                    text: qsTr("F1 for shortcuts")
-                    color: win.tertiary
-                    font.pixelSize: win.small2
+
+                // What the agent just built, and the way to start it.
+                Rectangle {
+                    id: artifactBar
+                    objectName: "artifactBar"
+                    visible: backend.artifact.label !== undefined && !backend.busy
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: win.columnWidth
+                    Layout.preferredHeight: 48
+                    radius: theme.radius
+                    color: win.surface
+                    border.color: win.line
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 14
+                        anchors.rightMargin: 8
+                        spacing: 8
+                        Label {
+                            Layout.fillWidth: true
+                            text: backend.artifact.title !== undefined ? backend.artifact.title : ""
+                            font.bold: true
+                            elide: Text.ElideRight
+                        }
+                        OutlineButton {
+                            text: qsTr("Show folder")
+                            onClicked: backend.showArtifactFolder()
+                        }
+                        AccentButton {
+                            objectName: "launchButton"
+                            text: backend.artifact.label !== undefined ? backend.artifact.label : ""
+                            idle: win.line
+                            onClicked: backend.launchArtifact()
+                            ToolTip.visible: hovered
+                            ToolTip.text: qsTr("Ctrl+Enter")
+                            ToolTip.delay: 600
+                        }
+                    }
                 }
+
+                // The composer grows with what is typed, up to about six lines.
+                Rectangle {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: win.columnWidth
+                    Layout.preferredHeight: Math.max(52, Math.min(messageField.implicitHeight, theme.textSize * 9) + 16)
+                    radius: theme.radius
+                    color: win.surface
+                    border.color: messageField.activeFocus ? theme.accent : win.line
+
+                    ScrollView {
+                        anchors.left: parent.left
+                        anchors.right: sendButton.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.margins: 8
+                        height: Math.min(messageField.implicitHeight, theme.textSize * 9)
+                        clip: true
+
+                        TextArea {
+                            id: messageField
+                            objectName: "messageField"
+                            // No placeholderText: Material's floats it above typed
+                            // text. The hint below is ours and hides when typing.
+                            wrapMode: TextEdit.Wrap
+                            enabled: backend.agentAvailable
+                            selectByMouse: true
+                            color: theme.foreground
+                            background: Item {}
+                            padding: 4
+                            font.pixelSize: win.chatSize
+                            Accessible.name: qsTr("Describe what you want to build…")
+                            Component.onCompleted: forceActiveFocus()
+                            Label {
+                                visible: messageField.text.length === 0 && messageField.preeditText.length === 0
+                                x: messageField.leftPadding
+                                y: messageField.topPadding
+                                width: messageField.width - messageField.leftPadding - messageField.rightPadding
+                                text: backend.agentAvailable ? qsTr("Describe what you want to build…") : backend.status
+                                color: win.secondary
+                                font.pixelSize: win.chatSize
+                                elide: Text.ElideRight
+                            }
+                            // Enter sends; Shift+Enter starts a new line.
+                            Keys.onReturnPressed: event => {
+                                if (event.modifiers & Qt.ShiftModifier) {
+                                    event.accepted = false
+                                } else {
+                                    win.send()
+                                    event.accepted = true
+                                }
+                            }
+                        }
+                    }
+
+                    AccentButton {
+                        id: sendButton
+                        objectName: "sendButton"
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        anchors.margins: 10
+                        idle: win.line
+                        enabled: backend.busy || (backend.agentAvailable && messageField.text.trim() !== "")
+                        text: backend.busy ? qsTr("Stop") : qsTr("Send")
+                        onClicked: backend.busy ? backend.stop() : win.send()
+                    }
+                }
+
+                RowLayout {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: win.columnWidth
+                    spacing: 12
+
+                    Rectangle {
+                        id: statusDot
+                        Layout.alignment: Qt.AlignVCenter
+                        Layout.preferredWidth: 8
+                        Layout.preferredHeight: 8
+                        radius: 4
+                        color: backend.busy ? theme.accent : backend.agentAvailable ? theme.colors.green || theme.accent : win.tertiary
+                        SequentialAnimation on opacity {
+                            running: backend.busy
+                            loops: Animation.Infinite
+                            NumberAnimation { to: 0.25; duration: 600 }
+                            NumberAnimation { to: 1; duration: 600 }
+                            onRunningChanged: if (!running) statusDot.opacity = 1
+                        }
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: backend.status
+                        color: win.secondary
+                        font.pixelSize: win.small
+                        elide: Text.ElideRight
+                    }
+                    Label {
+                        text: qsTr("F1 for shortcuts")
+                        color: win.tertiary
+                        font.pixelSize: win.small
+                    }
+                }
+            }
+
+            SettingsPage {
+                id: settings
+                surface: win.surface
+                line: win.line
+                secondary: win.secondary
+                tertiary: win.tertiary
+                onBack: win.page = 0
             }
         }
     }
@@ -462,7 +517,9 @@ ApplicationWindow {
             Label { text: qsTr("Enter  Send message"); font.weight: Font.Normal }
             Label { text: qsTr("Shift+Enter  New line"); font.weight: Font.Normal }
             Label { text: qsTr("Esc  Stop the answer"); font.weight: Font.Normal }
-            Label { text: qsTr("Ctrl+L  Focus project folder"); font.weight: Font.Normal }
+            Label { text: qsTr("Ctrl+Enter  Run what was built"); font.weight: Font.Normal }
+            Label { text: qsTr("Ctrl+,  Settings"); font.weight: Font.Normal }
+            Label { text: qsTr("Ctrl+L  Change the workspace"); font.weight: Font.Normal }
             Label { text: qsTr("Ctrl+E  Allow or block file edits"); font.weight: Font.Normal }
             Label { text: qsTr("Ctrl+N  Clear conversation"); font.weight: Font.Normal }
             Label { text: qsTr("F1 or Ctrl+?  Show this help"); font.weight: Font.Normal }

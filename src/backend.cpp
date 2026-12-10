@@ -6,7 +6,11 @@
 #include <QJsonObject>
 #include <QJsonValue>
 #include <QFile>
+#include <QDesktopServices>
 #include <QGuiApplication>
+#include <QRegularExpression>
+#include <QSettings>
+#include <QUrl>
 
 namespace {
 
@@ -25,7 +29,26 @@ QString shortCommand(QString command) {
 } // namespace
 
 Backend::Backend(QObject *parent)
-    : QObject(parent), m_projectPath(QDir::currentPath()), m_status(tr("Checking Omarchy agent…")) {
+    : QObject(parent), m_status(tr("Checking Omarchy agent…")) {
+    // Where the agent works is remembered. A new install starts in ~/Work,
+    // where Omarchy apps live, rather than wherever the launcher started us.
+    const QString saved = QSettings().value("workspace").toString();
+    const QString work = QDir::homePath() + "/Work";
+    m_projectPath = QDir(saved).exists() && !saved.isEmpty() ? saved : QDir(work).exists() ? work : QDir::homePath();
+    connect(&m_picker, &FolderPicker::picked, this, &Backend::setProjectPath);
+    connect(&m_picker, &FolderPicker::failed, this,
+            [this](const QString &) { setStatus(tr("The desktop's folder chooser is not available")); });
+    connect(&m_installer, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
+            [this](int code, QProcess::ExitStatus) {
+                if (code == 0) {
+                    detectArtifact();
+                    openArtifact();
+                    setStatus(tr("Ready"));
+                } else {
+                    const QString error = QString::fromLocal8Bit(m_installer.readAllStandardError()).trimmed();
+                    setStatus(error.isEmpty() ? tr("The installation failed") : error.split('\n').constLast());
+                }
+            });
     connect(&m_process, &QProcess::readyReadStandardOutput, this, &Backend::readOutput);
     connect(&m_process, &QProcess::readyReadStandardError, this, &Backend::readError);
     connect(&m_process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
@@ -43,9 +66,11 @@ Backend::~Backend() {
         m_process.kill();
         m_process.waitForFinished(1000);
     }
-    if (m_agentProbe.state() != QProcess::NotRunning) {
-        m_agentProbe.kill();
-        m_agentProbe.waitForFinished(1000);
+    for (QProcess *process : {&m_agentProbe, &m_installer}) {
+        if (process->state() != QProcess::NotRunning) {
+            process->kill();
+            process->waitForFinished(1000);
+        }
     }
 }
 
@@ -54,6 +79,7 @@ void Backend::setProjectPath(const QString &path) {
     if (cleaned.isEmpty() || cleaned == m_projectPath || !QDir(cleaned).exists())
         return;
     m_projectPath = cleaned;
+    QSettings().setValue("workspace", cleaned);
     emit projectPathChanged();
     setStatus(tr("Project ready"));
 }
@@ -147,6 +173,7 @@ void Backend::sendMessage(const QString &message) {
     m_stopped = false;
     m_stderr.clear();
     m_answer.clear();
+    m_touched.clear();
     appendMessage("user", trimmed);
     m_conversation << "User: " + trimmed;
     setActivity(tr("Working…"));
@@ -188,7 +215,9 @@ void Backend::clearConversation() {
         return;
     m_messages.clear();
     m_conversation.clear();
+    m_artifact.clear();
     emit messagesChanged();
+    emit artifactChanged();
     setStatus(agentAvailable() ? tr("Ready") : tr("Choose an agent in the Omarchy Agents panel"));
 }
 
@@ -295,6 +324,7 @@ void Backend::parseCodexEvent(const QJsonObject &event) {
             addStep(tr("Running %1").arg(shortCommand(item.value("command").toString())));
         } else if (itemType == "file_change") {
             const QJsonObject change = item.value("changes").toArray().first().toObject();
+            noteTouched(change.value("path").toString());
             const QString path = shown(change.value("path").toString());
             addStep(change.value("kind").toString() == "add" ? tr("Writing %1").arg(path)
                                                                : tr("Editing %1").arg(path));
@@ -324,9 +354,12 @@ void Backend::parseClaudeEvent(const QJsonObject &event) {
             const QString blockType = object.value("type").toString();
             if (blockType == "text" && !object.value("text").toString().trimmed().isEmpty())
                 showAssistantText(object.value("text").toString());
-            else if (blockType == "tool_use")
-                addStep(describeClaudeTool(object.value("name").toString(), object.value("input").toObject()));
-            else if (blockType == "thinking")
+            else if (blockType == "tool_use") {
+                const QString tool = object.value("name").toString();
+                if (tool == "Write" || tool == "Edit" || tool == "MultiEdit")
+                    noteTouched(object.value("input").toObject().value("file_path").toString());
+                addStep(describeClaudeTool(tool, object.value("input").toObject()));
+            } else if (blockType == "thinking")
                 setActivity(tr("Thinking…"));
         }
     } else if (type == "result" && event.value("is_error").toBool()) {
@@ -396,6 +429,7 @@ void Backend::processFinished(int exitCode, QProcess::ExitStatus exitStatus) {
     else if (m_answer != "error")
         m_conversation << "Assistant: " + m_answer;
     setStatus(tr("Ready"));
+    detectArtifact();
 
     // A long run is often left in the background: say when it is done.
     if (m_runTime.elapsed() > 10000 && QGuiApplication::platformName() != "offscreen"
@@ -408,4 +442,89 @@ void Backend::setStatus(const QString &status) {
         return;
     m_status = status;
     emit statusChanged();
+}
+
+void Backend::chooseFolder() {
+    m_picker.pick(tr("Choose a workspace"));
+}
+
+void Backend::noteTouched(const QString &path) {
+    if (path.isEmpty())
+        return;
+    const QString absolute = QDir::isAbsolutePath(path) ? path : m_projectPath + "/" + path;
+    m_touched.removeAll(absolute);
+    m_touched << absolute;
+}
+
+// What the agent built, from the files it wrote: the nearest folder above the
+// newest one that is a web app (an install.sh), a native app (a CMake project
+// with a binary), or a game in Game Vibes. Later builds win.
+void Backend::detectArtifact() {
+    QVariantMap found;
+    const QString games = QDir::homePath() + "/Games/vibes/";
+    for (qsizetype i = m_touched.size() - 1; i >= 0 && found.isEmpty(); --i) {
+        QDir dir(QFileInfo(m_touched.at(i)).absolutePath());
+        while (found.isEmpty() && (dir.absolutePath() + "/").startsWith(m_projectPath + "/")) {
+            const QString root = dir.absolutePath();
+            if (QFile install(root + "/install.sh"); install.open(QIODevice::ReadOnly)) {
+                const QString script = QString::fromUtf8(install.readAll());
+                const auto title = QRegularExpression("title=\"([^\"]+)\"").match(script);
+                const auto port = QRegularExpression("port=([0-9]+)").match(script);
+                if (title.hasMatch() && port.hasMatch()) {
+                    const bool installed =
+                        QFile::exists(QDir::homePath() + "/.local/share/applications/" + title.captured(1) + ".desktop");
+                    found = {{"kind", "webapp"}, {"title", title.captured(1)}, {"dir", root},
+                             {"port", port.captured(1)}, {"installed", installed},
+                             {"label", installed ? tr("Open %1").arg(title.captured(1))
+                                                 : tr("Install and open %1").arg(title.captured(1))}};
+                }
+            } else if (QFile cmake(root + "/CMakeLists.txt"); cmake.open(QIODevice::ReadOnly)) {
+                const auto name = QRegularExpression("project\\(\\s*([A-Za-z0-9_-]+)").match(QString::fromUtf8(cmake.readAll()));
+                if (name.hasMatch() && QFileInfo(root + "/build/" + name.captured(1)).isExecutable())
+                    found = {{"kind", "app"}, {"title", name.captured(1)}, {"dir", root},
+                             {"label", tr("Run %1").arg(name.captured(1))}};
+            } else if (root.startsWith(games) && QFile::exists(root + "/index.html")) {
+                found = {{"kind", "game"}, {"title", QFileInfo(root).fileName()}, {"dir", root},
+                         {"label", tr("Play %1").arg(QFileInfo(root).fileName())}};
+            }
+            if (root == m_projectPath || !dir.cdUp())
+                break;
+        }
+    }
+    if (found == m_artifact)
+        return;
+    m_artifact = found;
+    emit artifactChanged();
+}
+
+void Backend::openArtifact() {
+    const QString kind = m_artifact.value("kind").toString();
+    const QString dir = m_artifact.value("dir").toString();
+    const QString title = m_artifact.value("title").toString();
+    if (kind == "webapp")
+        QProcess::startDetached("omarchy-launch-webapp", {"http://127.0.0.1:" + m_artifact.value("port").toString()});
+    else if (kind == "app")
+        QProcess::startDetached(dir + "/build/" + title, {}, dir);
+    else if (kind == "game")
+        QProcess::startDetached("omarchy-games-vibes-launch", {title});
+}
+
+// A web app is installed first (its install.sh, which the user asked for by
+// pressing the button), then opened; the others open at once.
+void Backend::launchArtifact() {
+    if (m_artifact.isEmpty() || m_installer.state() != QProcess::NotRunning)
+        return;
+    if (m_artifact.value("kind") == "webapp" && !m_artifact.value("installed").toBool()) {
+        setStatus(tr("Installing %1…").arg(m_artifact.value("title").toString()));
+        m_installer.setWorkingDirectory(m_artifact.value("dir").toString());
+        m_installer.start("bash", {m_artifact.value("dir").toString() + "/install.sh"});
+        m_installer.closeWriteChannel();
+        return;
+    }
+    openArtifact();
+}
+
+void Backend::showArtifactFolder() {
+    if (!m_artifact.isEmpty())
+        QDesktopServices::openUrl(QUrl::fromLocalFile(m_artifact.value("dir").toString()));
 }

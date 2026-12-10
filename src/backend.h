@@ -5,6 +5,9 @@
 #include <QJsonObject>
 #include <QStringList>
 #include <QVariantList>
+#include <QVariantMap>
+
+#include "folderpicker.h"
 
 class Backend : public QObject {
     Q_OBJECT
@@ -17,6 +20,9 @@ class Backend : public QObject {
     Q_PROPERTY(QString activity READ activity NOTIFY activityChanged)
     Q_PROPERTY(bool agentAvailable READ agentAvailable NOTIFY agentChanged)
     Q_PROPERTY(bool canEdit READ canEdit WRITE setCanEdit NOTIFY canEditChanged)
+    // The last thing the agent built, and how to start it: {kind, title, dir, label}.
+    // Empty when it has built nothing.
+    Q_PROPERTY(QVariantMap artifact READ artifact NOTIFY artifactChanged)
 
 public:
     explicit Backend(QObject *parent = nullptr);
@@ -30,6 +36,7 @@ public:
     QString activity() const { return m_activity; }
     bool agentAvailable() const { return (m_agent == "codex" || m_agent == "claude") && m_agentAvailable; }
     bool canEdit() const { return m_canEdit; }
+    QVariantMap artifact() const { return m_artifact; }
 
     void setProjectPath(const QString &path);
     void setCanEdit(bool canEdit);
@@ -42,6 +49,9 @@ public:
     Q_INVOKABLE void stop();
     Q_INVOKABLE void clearConversation();
     Q_INVOKABLE void refreshAgent();
+    Q_INVOKABLE void chooseFolder();
+    Q_INVOKABLE void launchArtifact();
+    Q_INVOKABLE void showArtifactFolder();
 
 signals:
     void agentChanged();
@@ -51,6 +61,7 @@ signals:
     void statusChanged();
     void activityChanged();
     void canEditChanged();
+    void artifactChanged();
 
 private slots:
     void readOutput();
@@ -62,6 +73,9 @@ private:
     void appendMessage(const QString &role, const QString &text);
     void setStatus(const QString &status);
     void setActivity(const QString &activity);
+    void noteTouched(const QString &path);
+    void detectArtifact();
+    void openArtifact();
     void addStep(const QString &text);
     void showAssistantText(const QString &text);
     void parseEventLine(const QByteArray &line);
@@ -77,6 +91,10 @@ private:
 
     QProcess m_process;
     QProcess m_agentProbe;
+    QProcess m_installer;
+    FolderPicker m_picker;
+    QStringList m_touched;
+    QVariantMap m_artifact;
     QString m_agent;
     QString m_projectPath;
     QString m_status;
