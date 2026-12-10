@@ -481,7 +481,15 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(backend.agentAvailable(), 5000);
         backend.setProjectPath(workspace.path());
         backend.setCanEdit(true);
-        qInfo() << "workspace:" << workspace.path();
+        // OMAVIBE_LIVE_KIND (app, webapp, game, ...), OMAVIBE_LIVE_MODEL and
+        // OMAVIBE_LIVE_EFFORT choose what the chips and the model menu would.
+        backend.setKind(qEnvironmentVariable("OMAVIBE_LIVE_KIND"));
+        backend.setModel(qEnvironmentVariable("OMAVIBE_LIVE_MODEL"));
+        backend.setEffort(qEnvironmentVariable("OMAVIBE_LIVE_EFFORT"));
+        qInfo() << "workspace:" << workspace.path() << "kind:" << backend.kind() << "model:" << backend.model()
+                << "effort:" << backend.effort();
+        QElapsedTimer wall;
+        wall.start();
         int seen = 0;
         connect(&backend, &Backend::messagesChanged, &backend, [&] {
             const QVariantList all = backend.messages();
@@ -491,7 +499,7 @@ private slots:
         });
         backend.sendMessage(prompt);
         QTRY_VERIFY_WITH_TIMEOUT(!backend.busy(), 900000);
-        qInfo() << "status:" << backend.status();
+        qInfo() << "status:" << backend.status() << "wall ms:" << wall.elapsed();
     }
 
     void markdownSplitsOutFencedCode() {
