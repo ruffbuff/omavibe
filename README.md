@@ -38,6 +38,10 @@ It follows Omarchy as the apps of Omarchy do: its theme, language, window roundi
 | F1 or Ctrl+? | Show the shortcuts |
 | Ctrl+Q / Ctrl+W | Quit |
 
+## Benchmark
+
+How much time, money and tokens a task takes through plain `claude` and through Omavibe, and what comes back: [docs/benchmark.md](docs/benchmark.md). It is a handful of runs, with the script to repeat it (`bench/run.sh`).
+
 ## Build and test
 
 Qt 6 (base, declarative, quick controls, D-Bus), CMake and a C++17 compiler; Omarchy has them.
