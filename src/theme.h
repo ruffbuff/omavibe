@@ -20,6 +20,7 @@ class Theme : public QObject {
     Q_PROPERTY(QVariantMap colors READ colors NOTIFY changed)
     Q_PROPERTY(bool light READ light NOTIFY changed)
     Q_PROPERTY(int radius READ radius NOTIFY changed)
+    Q_PROPERTY(int textSize READ textSize NOTIFY changed)
 
 public:
     // Tests pass a temp directory, a fake hyprctl, and their own event socket.
@@ -34,12 +35,15 @@ public:
     QVariantMap colors() const;
     bool light() const { return m_light; }
     int radius() const { return m_radius; }
+    int textSize() const { return m_textSize; }
 
     struct Palette {
         QHash<QString, QColor> colors;
         bool light = false;
     };
     static Palette readThemeColors(const QString &path);
+    // `[font] base-size` of a shell.toml, or 0 when it has none.
+    static int readBaseSize(const QString &path);
 
 signals:
     void changed();
@@ -50,6 +54,8 @@ private:
     void refreshRounding();
 
     QString m_directory;
+    QString m_userShell;
+    int m_textSize = 12;
     QHash<QString, QColor> m_colors;
     bool m_light = false;
     QFileSystemWatcher m_watcher;

@@ -31,6 +31,7 @@ public:
     void setCanEdit(bool canEdit);
 
     Q_INVOKABLE void sendMessage(const QString &message);
+    Q_INVOKABLE void stop();
     Q_INVOKABLE void clearConversation();
     Q_INVOKABLE void refreshAgent();
 
@@ -70,4 +71,5 @@ private:
     bool m_activityMessage = false;
     bool m_agentAvailable = false;
     bool m_canEdit = false;
+    bool m_stopped = false;
 };

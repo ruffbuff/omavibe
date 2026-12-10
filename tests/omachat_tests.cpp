@@ -430,6 +430,15 @@ private slots:
     void windowLoadsAndAnswersTheKeyboard() {
         // A temp language and theme, so the test never depends on the desktop's.
         QTemporaryDir dir;
+        // A fake agent that answers in Markdown, so the chat can be driven.
+        QVERIFY(write(dir.filePath("omarchy-default-agent"), "#!/bin/sh\nprintf 'claude\\n'\n"));
+        QVERIFY(write(dir.filePath("claude"),
+                      "#!/bin/sh\necho '{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":"
+                      "\"## Plan\\n\\n- **Scaffold** the app\\n- Run `bin/test`\"}]}}'\n"));
+        for (const char *name : {"omarchy-default-agent", "claude"})
+            QVERIFY(QFile::setPermissions(dir.filePath(name), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        const QByteArray oldPath = qgetenv("PATH");
+        qputenv("PATH", dir.path().toLocal8Bit() + ":" + oldPath);
         Translator translator(dir.path() + "/language");
         QCoreApplication::installTranslator(&translator);
         Theme theme(dir.path());
@@ -459,8 +468,27 @@ private slots:
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!help->property("visible").toBool());
 
+        // Enter sends, Shift+Enter only starts a new line.
+        QTRY_VERIFY_WITH_TIMEOUT(backend.agentAvailable(), 3000);
+        auto *field = window->findChild<QObject *>("messageField");
+        QVERIFY(field);
+        field->setProperty("focus", true);
+        for (const char c : QByteArray("Make an app"))
+            QTest::keyClick(window, c);
+        QTest::keyClick(window, Qt::Key_Return, Qt::ShiftModifier);
+        QVERIFY(backend.messages().isEmpty());
+        for (const char c : QByteArray("now"))
+            QTest::keyClick(window, c);
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_VERIFY_WITH_TIMEOUT(!backend.busy() && backend.messages().size() == 2, 3000);
+        QCOMPARE(backend.messages().first().toMap().value("text").toString(), QString("Make an app\nnow"));
+        QVERIFY(field->property("text").toString().isEmpty());
+        if (const QString shot = qEnvironmentVariable("OMACHAT_TEST_SHOT"); !shot.isEmpty())
+            window->grabWindow().save(shot);
+
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);
+        qputenv("PATH", oldPath);
     }
 };
 

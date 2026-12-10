@@ -104,6 +104,7 @@ void Backend::sendMessage(const QString &message) {
         return;
     }
 
+    m_stopped = false;
     appendMessage("user", trimmed);
     m_conversation << "User: " + trimmed;
     appendMessage("activity", tr("Working…"));
@@ -121,6 +122,14 @@ void Backend::sendMessage(const QString &message) {
                                   m_canEdit ? "workspace-write" : "read-only", "--skip-git-repo-check",
                                   "--cd", m_projectPath, promptFor(trimmed)});
     }
+}
+
+// Stops the answer in progress; what was said so far stays in the chat.
+void Backend::stop() {
+    if (!busy())
+        return;
+    m_stopped = true;
+    m_process.terminate();
 }
 
 void Backend::clearConversation() {
@@ -260,6 +269,16 @@ void Backend::processFinished(int exitCode, QProcess::ExitStatus exitStatus) {
     if (!m_stdoutBuffer.trimmed().isEmpty()) {
         parseEventLine(m_stdoutBuffer);
         m_stdoutBuffer.clear();
+    }
+    if (m_stopped) {
+        m_stopped = false;
+        if (m_activityMessage && !m_messages.isEmpty()) {
+            m_messages.removeLast();
+            m_activityMessage = false;
+            emit messagesChanged();
+        }
+        setStatus(tr("Stopped"));
+        return;
     }
     if (exitStatus != QProcess::NormalExit || exitCode != 0) {
         const QString message = tr("%1 finished with an error (%2)").arg(agentName()).arg(exitCode);

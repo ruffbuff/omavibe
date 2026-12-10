@@ -9,7 +9,7 @@ Omachat is a small Omarchy-native chat window for the coding agent already conne
 - Adds a compact Omarchy application-development context to each request.
 - Runs `codex exec --json` in the selected project directory.
 - Keeps the conversation visible and streams Codex events into the chat.
-- Starts in Codex read-only mode while the permission model is being designed.
+- Works with Codex and Claude Code. It starts read-only; "Can edit files" lets the agent change the workspace.
 
 ## Build and test
 
@@ -18,6 +18,17 @@ bin/build
 bin/test
 ```
 
-The app follows the current Omarchy theme and language. `Ctrl+Return` sends a message, `Ctrl+L` focuses the project folder, `Ctrl+N` clears the conversation, `F1` opens shortcuts, and `Ctrl+Q` quits.
+The app follows the current Omarchy theme, language, window rounding and text size, live.
+
+| Key | Action |
+| --- | --- |
+| `Enter` | Send the message |
+| `Shift+Enter` | New line |
+| `Esc` | Stop the answer |
+| `Ctrl+L` | Focus the project folder |
+| `Ctrl+E` | Allow or block file edits |
+| `Ctrl+N` | Clear the conversation |
+| `F1` or `Ctrl+?` | Show shortcuts |
+| `Ctrl+Q` / `Ctrl+W` | Quit |
 
 The package will eventually live in `omacom/omarchy-pkgs`; this repository intentionally has no `PKGBUILD`.
